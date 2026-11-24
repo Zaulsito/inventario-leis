@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 
 export default function CheckoutModal({
   isOpen,
   onClose,
   isDark,
   currentUser,
+  userData,
   clienteNombre,
   setClienteNombre,
   onEnviarPedido,
@@ -13,6 +14,17 @@ export default function CheckoutModal({
   autoDemoStep,
   tourStep
 }) {
+  // Autocompletar con el nombre oficial de la cuenta logeada al abrir el modal
+  useEffect(() => {
+    if (isOpen && currentUser) {
+      const nombreCompleto = currentUser.displayName || 
+        (userData?.nombre ? `${userData.nombre} ${userData?.apellido || ''}`.trim() : '');
+      if (nombreCompleto) {
+        setClienteNombre(nombreCompleto);
+      }
+    }
+  }, [isOpen, currentUser, userData, setClienteNombre]);
+
   if (!isOpen) return null;
 
   return (

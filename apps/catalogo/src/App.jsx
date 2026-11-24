@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { doc, onSnapshot } from 'firebase/firestore'
+import { doc, onSnapshot, setDoc } from 'firebase/firestore'
 import { db } from './config/firebase'
 import CheckoutModal from './components/cart/CheckoutModal'
 import CartDrawerModal from './components/cart/CartDrawerModal'
@@ -284,17 +284,21 @@ export default function CatalogoPublico() {
       return
     }
 
-    try {
-      const favActuales = userData?.favoritos || []
-      const yaExiste = favActuales.includes(productoId)
-      const nuevos = yaExiste
-        ? favActuales.filter(id => id !== productoId)
-        : [...favActuales, productoId]
+    const favActuales = Array.isArray(userData?.favoritos) ? userData.favoritos : []
+    const yaExiste = favActuales.includes(productoId)
+    const nuevos = yaExiste
+      ? favActuales.filter(id => id !== productoId)
+      : [...favActuales, productoId]
 
+    // Actualización optimista inmediata en la interfaz
+    setUserData(prev => ({ ...prev, favoritos: nuevos }))
+
+    try {
       await setDoc(doc(db, 'usuarios', currentUser.uid), { favoritos: nuevos }, { merge: true })
-      setUserData(prev => ({ ...prev, favoritos: nuevos }))
     } catch (err) {
       console.error('Error al actualizar favorito:', err)
+      // Revertir si hay fallo de red
+      setUserData(prev => ({ ...prev, favoritos: favActuales }))
     }
   }
 
@@ -665,6 +669,7 @@ export default function CatalogoPublico() {
         onClose={() => setShowCheckout(false)}
         isDark={isDark}
         currentUser={currentUser}
+        userData={userData}
         clienteNombre={clienteNombre}
         setClienteNombre={setClienteNombre}
         onEnviarPedido={enviarPedidoWhatsApp}
@@ -745,6 +750,7 @@ export default function CatalogoPublico() {
           setProductoParaVer(prod)
           setIndexImagenActual(0)
         }}
+        onToggleFavorito={handleToggleFavorito}
       />
 
       {/* MODAL DE EDITAR PERFIL */}

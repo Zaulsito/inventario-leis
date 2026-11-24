@@ -10,12 +10,20 @@ import Historial from './pages/Historial'
 import Pedidos from './pages/Pedidos'
 import Registro from './pages/Registro'
 import Reportes from './pages/Reportes'
+import Usuarios from './pages/Usuarios'
 import Login from './pages/Login'
 
 function PrivateRoute({ children }) {
   const { currentUser, loading } = useAuth();
   if (loading) return null;
   return currentUser ? children : <Navigate to="/login" />;
+}
+
+function DeveloperRoute({ children }) {
+  const { currentUser, loading } = useAuth();
+  if (loading) return null;
+  const isDev = currentUser?.email?.toLowerCase() === 'yamir.sandoval.zaul@gmail.com';
+  return isDev ? children : <Navigate to="/dashboard" replace />;
 }
 
 function AppContent() {
@@ -49,6 +57,7 @@ function AppContent() {
           <Route path="registro"   element={<Registro />} />
           <Route path="registros"  element={<Registro />} />
           <Route path="reportes"   element={<Reportes />} />
+          <Route path="usuarios"   element={<DeveloperRoute><Usuarios /></DeveloperRoute>} />
           <Route path="*"          element={<Navigate to="/dashboard" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

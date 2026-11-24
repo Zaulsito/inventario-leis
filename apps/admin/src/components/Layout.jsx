@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { doc, getDoc, setDoc, query, collection, where, getDocs, onSnapshot } from 'firebase/firestore'
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
 import { db } from '../config/firebase'
@@ -877,6 +877,20 @@ function GuidedTour({ active, onComplete }) {
 export default function Layout() {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
+
+  // Acceso de superadministrador / desarrollador exclusivo para Yamir
+  const isDev = currentUser?.email?.toLowerCase() === 'yamir.sandoval.zaul@gmail.com';
+
+  const dynamicNavItems = useMemo(() => [
+    { to: '/dashboard',  icon: 'dashboard',        label: 'Inicio' },
+    { to: '/inventario', icon: 'inventory_2',       label: 'Inventario' },
+    { to: '/historial',  icon: 'history',          label: 'Historial' },
+    { to: '/pedidos',    icon: 'local_shipping',    label: 'Pedidos' },
+    { to: '/registro',   icon: 'receipt_long',      label: 'Registros' },
+    { to: '/reportes',   icon: 'analytics',         label: 'Reportes' },
+    ...(isDev ? [{ to: '/usuarios', icon: 'manage_accounts', label: 'Usuarios', isDevBadge: true }] : []),
+    { type: 'action',    icon: 'person',            label: 'Perfil', action: 'openUserMenu' },
+  ], [isDev]);
   const [showUserMenu, setShowUserMenu] = useState(false)
   const [userMenuTab, setUserMenuTab] = useState(0)
 
@@ -1008,7 +1022,7 @@ export default function Layout() {
 
           {/* Nav links */}
           <nav className="space-y-2.5 w-full">
-            {navItems.map((item) => (
+            {dynamicNavItems.map((item) => (
               item.type === 'action' ? (
                 <button
                   key={item.label}
@@ -1053,7 +1067,16 @@ export default function Layout() {
                   {({ isActive }) => (
                     <>
                       <Icon name={item.icon} filled={isActive} className={`${isActive ? 'scale-110 text-primary dark:text-[#e2bd6c]' : ''} group-hover:scale-[1.2] group-hover:-rotate-12 group-hover:text-primary dark:group-hover:text-[#e2bd6c] origin-center`} />
-                      {!isCollapsed && <span>{item.label}</span>}
+                      {!isCollapsed && (
+                        <div className="flex items-center justify-between flex-1 min-w-0">
+                          <span className="truncate">{item.label}</span>
+                          {item.isDevBadge && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-black border border-emerald-500/30">
+                              DEV
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </>
                   )}
                 </NavLink>
@@ -1152,7 +1175,7 @@ export default function Layout() {
 
       {/* ── Bottom Nav Mobile ── */}
       <nav className="md:hidden fixed bottom-0 left-0 w-full z-[100] bg-background/95 dark:bg-[#141414]/95 backdrop-blur-2xl px-2 pt-2 pb-6 shadow-[0_-8px_30px_rgba(0,0,0,0.2)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.7)] rounded-t-[2rem] border-t border-outline-variant/15 dark:border-white/10 transition-transform duration-300 [.modal-open_&]:translate-y-full">
-        <div className="grid grid-cols-6 gap-0.5 max-w-lg mx-auto items-center">
+        <div className={`grid ${isDev ? 'grid-cols-7' : 'grid-cols-6'} gap-0.5 max-w-lg mx-auto items-center`}>
           {[
             { to: '/dashboard',  icon: 'dashboard',     label: 'Inicio' },
             { to: '/inventario', icon: 'inventory_2',    label: 'Inventario' },
@@ -1160,6 +1183,7 @@ export default function Layout() {
             { to: '/pedidos',    icon: 'local_shipping', label: 'Pedidos' },
             { to: '/registro',   icon: 'receipt_long',   label: 'Registros' },
             { to: '/reportes',   icon: 'analytics',      label: 'Reportes' },
+            ...(isDev ? [{ to: '/usuarios', icon: 'manage_accounts', label: 'Usuarios' }] : []),
           ].map((item) => (
             <NavLink
               key={item.to}

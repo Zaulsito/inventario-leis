@@ -49,6 +49,13 @@ export function useCart({
     }
   }, [isCartOpen])
 
+  // Autocompletar nombre del cliente si la sesión está iniciada
+  useEffect(() => {
+    if (currentUser?.displayName) {
+      setClienteNombre(currentUser.displayName)
+    }
+  }, [currentUser])
+
   // Sincronización dual del carrito: localStorage + Firestore
   useEffect(() => {
     localStorage.setItem('carritoLeis', JSON.stringify(carrito))

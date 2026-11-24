@@ -276,7 +276,7 @@ export default function Header({
 
                     {/* ¿Necesitas ayuda? (Soporte WhatsApp) */}
                     <a 
-                      href="https://wa.me/56964963826?text=Hola%20Leis,%20necesito%20ayuda%20con%20mi%20cuenta"
+                      href="https://wa.me/56973000390?text=Hola%20Leis,%20necesito%20ayuda%20con%20mi%20cuenta"
                       target="_blank" 
                       rel="noopener noreferrer"
                       onClick={() => setShowProfileMenu(false)}

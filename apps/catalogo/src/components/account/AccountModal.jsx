@@ -13,6 +13,51 @@ const CODIGOS_PAIS = [
   { codigo: '+34', pais: 'España', flag: '🇪🇸' },
 ];
 
+// Validación oficial del RUT chileno mediante algoritmo Módulo 11
+export const validarRutChileno = (rut) => {
+  if (!rut || typeof rut !== 'string') return false;
+  const clean = rut.replace(/[^0-9kK]/g, '').toUpperCase();
+  if (clean.length < 8 || clean.length > 9) return false;
+
+  const cuerpo = clean.slice(0, -1);
+  const dv = clean.slice(-1);
+
+  if (!/^\d+$/.test(cuerpo)) return false;
+
+  let suma = 0;
+  let multiplo = 2;
+
+  for (let i = cuerpo.length - 1; i >= 0; i--) {
+    suma += parseInt(cuerpo.charAt(i), 10) * multiplo;
+    multiplo = multiplo < 7 ? multiplo + 1 : 2;
+  }
+
+  const resto = suma % 11;
+  const dvEsperadoNum = 11 - resto;
+  let dvEsperado = '';
+
+  if (dvEsperadoNum === 11) {
+    dvEsperado = '0';
+  } else if (dvEsperadoNum === 10) {
+    dvEsperado = 'K';
+  } else {
+    dvEsperado = String(dvEsperadoNum);
+  }
+
+  return dv === dvEsperado;
+};
+
+// Formateador con puntos y guion: 19.124.803-1
+export const formatearRutChileno = (rut) => {
+  if (!rut) return '';
+  const clean = rut.replace(/[^0-9kK]/g, '').toUpperCase();
+  if (clean.length <= 1) return clean;
+  const cuerpo = clean.slice(0, -1);
+  const dv = clean.slice(-1);
+  const cuerpoPuntos = cuerpo.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${cuerpoPuntos}-${dv}`;
+};
+
 export default function AccountModal({
   isOpen,
   onClose,
@@ -24,7 +69,8 @@ export default function AccountModal({
   setActiveTab,
   productos = [],
   onAddToCart,
-  onViewProduct
+  onViewProduct,
+  onToggleFavorito
 }) {
   const [tab, setTab] = useState(activeTab || 'perfil');
   const [isEditing, setIsEditing] = useState(false);
@@ -74,11 +120,15 @@ export default function AccountModal({
       setFechaNacimiento(userData?.fechaNacimiento || '');
       
       const rawWhatsapp = userData?.whatsapp || '';
-      if (rawWhatsapp.startsWith('+56')) {
+      const cleanDigits = rawWhatsapp.replace(/\D/g, '');
+      if (cleanDigits.startsWith('56') && cleanDigits.length >= 10) {
         setCodigoPais('+56');
-        setTelefono(rawWhatsapp.replace('+56', '').trim());
+        setTelefono(cleanDigits.slice(2));
+      } else if (cleanDigits.length >= 8) {
+        setCodigoPais('+56');
+        setTelefono(cleanDigits);
       } else {
-        setTelefono(rawWhatsapp.replace(/\D/g, ''));
+        setTelefono(cleanDigits || rawWhatsapp);
       }
 
       setDirecciones(userData?.direcciones || []);
@@ -113,8 +163,8 @@ export default function AccountModal({
       let rutFinal = userData?.rut || '';
       if (!hasRutRegistrado && rut.trim()) {
         const cleanRut = rut.replace(/[^0-9kK]/g, '').toUpperCase();
-        if (cleanRut.length < 8) {
-          setErrorMsg('El RUT ingresado no es válido.');
+        if (!validarRutChileno(cleanRut)) {
+          setErrorMsg('El RUT ingresado no es válido (el dígito verificador no coincide).');
           setLoading(false);
           return;
         }
@@ -140,6 +190,28 @@ export default function AccountModal({
         cumpleFinal = fechaNacimiento;
       }
 
+      // Procesar teléfono / WhatsApp
+      let whatsappFinal = userData?.whatsapp || '';
+      const cleanTel = telefono.replace(/\D/g, '');
+      if (cleanTel) {
+        const fullWhatsapp = `${codigoPais}${cleanTel}`;
+        // Validar unicidad si el teléfono cambió
+        if (fullWhatsapp !== userData?.whatsapp) {
+          const qTel = query(
+            collection(db, 'usuarios'),
+            where('whatsapp', '==', fullWhatsapp),
+            limit(1)
+          );
+          const snapTel = await getDocs(qTel);
+          if (!snapTel.empty && snapTel.docs[0].id !== currentUser.uid) {
+            setErrorMsg('Este número de teléfono ya está registrado en otra cuenta.');
+            setLoading(false);
+            return;
+          }
+        }
+        whatsappFinal = fullWhatsapp;
+      }
+
       // Actualizar display name en Firebase Auth si cambió
       if (nombreCompleto && nombreCompleto !== currentUser.displayName) {
         await updateProfile(currentUser, { displayName: nombreCompleto });
@@ -151,6 +223,7 @@ export default function AccountModal({
         apellido: apellido.trim(),
         apodo: apodo.trim(),
         emailRecuperacion: emailRecuperacion.trim().toLowerCase(),
+        ...(whatsappFinal ? { whatsapp: whatsappFinal } : {}),
         ...(rutFinal ? { rut: rutFinal } : {}),
         ...(cumpleFinal ? { fechaNacimiento: cumpleFinal } : {})
       };
@@ -408,7 +481,7 @@ export default function AccountModal({
                 ¿Necesitas cambiar datos protegidos o consultar por un pedido?
               </p>
               <a
-                href="https://wa.me/56964963826?text=Hola%20Leis,%20tengo%20una%20consulta%20con%20mi%20cuenta"
+                href="https://wa.me/56973000390?text=Hola%20Leis,%20tengo%20una%20consulta%20con%20mi%20cuenta"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-bold hover:underline pt-1"
@@ -449,22 +522,22 @@ export default function AccountModal({
                   )}
                 </div>
 
-                {/* Banner de Seguridad Informativo (idéntico a la captura) */}
+                {/* Banner de Seguridad Informativo */}
                 <div className={`p-4 rounded-2xl border flex items-start gap-3 ${
                   isDark ? 'bg-sky-950/30 border-sky-500/20 text-sky-200' : 'bg-sky-50 border-sky-200 text-sky-900'
                 }`}>
                   <span className="material-symbols-outlined text-sky-500 text-[20px] shrink-0 mt-0.5">info</span>
                   <div className="text-xs leading-relaxed">
-                    <p className="font-bold">Por razones de seguridad, no puedes editar tu RUT, correo ni teléfono.</p>
+                    <p className="font-bold">Por razones de seguridad, tu RUT y correo principal no pueden ser modificados tras registrarse.</p>
                     <p className="text-[11px] opacity-90 mt-0.5">
                       Si necesitas actualizarlos,{' '}
                       <a
-                        href="https://wa.me/56964963826?text=Hola%20Leis,%20necesito%20ayuda%20para%20actualizar%20mis%20datos%20protegidos"
+                        href="https://wa.me/56973000390?text=Hola%20Leis,%20necesito%20ayuda%20para%20actualizar%20mis%20datos%20protegidos"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="underline font-bold hover:opacity-80"
                       >
-                        Contáctanos por WhatsApp al +56 9 6496 3826
+                        Contáctanos por WhatsApp al +56 9 7300 0390
                       </a>{' '}
                       y una asesora te ayudará.
                     </p>
@@ -546,12 +619,37 @@ export default function AccountModal({
                       type="text"
                       value={rut}
                       disabled={hasRutRegistrado || !isEditing}
-                      onChange={e => setRut(formatearRut(e.target.value))}
+                      onChange={e => setRut(formatearRutChileno(e.target.value))}
                       placeholder="Ej. 19.124.803-1"
-                      className={`w-full border rounded-xl px-4 py-2.5 text-sm font-medium ${
-                        isDark ? 'bg-white/5 border-white/10 text-white' : 'bg-surface-container border-outline-variant/30 text-on-surface'
-                      } ${hasRutRegistrado || !isEditing ? 'opacity-70 cursor-not-allowed bg-black/5' : 'focus:border-primary'}`}
+                      className={`w-full border rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
+                        isDark ? 'bg-white/5 text-white' : 'bg-surface-container text-on-surface'
+                      } ${
+                        hasRutRegistrado || !isEditing 
+                          ? 'opacity-70 cursor-not-allowed bg-black/5 border-white/10' 
+                          : !hasRutRegistrado && rut.replace(/[^0-9kK]/g, '').length >= 8
+                            ? validarRutChileno(rut)
+                              ? 'border-emerald-500 focus:border-emerald-500'
+                              : 'border-red-500 focus:border-red-500'
+                            : 'border-outline-variant/30 focus:border-primary'
+                      }`}
                     />
+
+                    {/* Feedback en tiempo real para RUT */}
+                    {!hasRutRegistrado && isEditing && rut.replace(/[^0-9kK]/g, '').length >= 8 && (
+                      <div className="mt-1.5 ml-1 animate-in fade-in">
+                        {validarRutChileno(rut) ? (
+                          <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            <span className="material-symbols-outlined text-[14px]">check_circle</span>
+                            <span>RUT y dígito verificador válidos</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1 text-[11px] font-semibold text-red-500">
+                            <span className="material-symbols-outlined text-[14px]">cancel</span>
+                            <span>Dígito verificador incorrecto (Módulo 11)</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Fila Fecha de Cumpleaños */}
@@ -630,18 +728,25 @@ export default function AccountModal({
                         Teléfono / WhatsApp
                       </label>
                       <span className="flex items-center gap-1 text-[10px] text-gray-400 font-bold">
-                        <span className="material-symbols-outlined text-[13px]">lock</span>
-                        Protegido
+                        {isEditing ? (
+                          <span className="text-primary dark:text-[#e2bd6c]">Modificable</span>
+                        ) : (
+                          <>
+                            <span className="material-symbols-outlined text-[13px]">lock</span>
+                            Registrado
+                          </>
+                        )}
                       </span>
                     </div>
                     <div className="grid grid-cols-12 gap-2">
                       <div className="col-span-4 sm:col-span-3">
                         <select
                           value={codigoPais}
-                          disabled
-                          className={`w-full border rounded-xl px-3 py-2.5 text-xs font-bold opacity-80 cursor-not-allowed ${
-                            isDark ? 'bg-white/5 border-white/10 text-white' : 'bg-black/5 border-outline-variant/20 text-on-surface'
-                          }`}
+                          disabled={!isEditing}
+                          onChange={e => setCodigoPais(e.target.value)}
+                          className={`w-full border rounded-xl px-2 sm:px-3 py-2.5 text-xs font-bold transition-colors ${
+                            isDark ? 'bg-white/5 border-white/10 text-white' : 'bg-surface-container border-outline-variant/30 text-on-surface'
+                          } ${!isEditing ? 'opacity-80 cursor-not-allowed' : 'focus:border-primary'}`}
                         >
                           {CODIGOS_PAIS.map(c => (
                             <option key={c.codigo} value={c.codigo} className={isDark ? 'bg-[#1e1e1e]' : 'bg-white'}>
@@ -654,10 +759,12 @@ export default function AccountModal({
                         <input
                           type="tel"
                           value={telefono}
-                          disabled
-                          className={`w-full border rounded-xl px-4 py-2.5 text-sm font-medium opacity-80 cursor-not-allowed ${
-                            isDark ? 'bg-white/5 border-white/10 text-white' : 'bg-black/5 border-outline-variant/20 text-on-surface'
-                          }`}
+                          disabled={!isEditing}
+                          onChange={e => setTelefono(e.target.value.replace(/\D/g, ''))}
+                          placeholder="9 1234 5678"
+                          className={`w-full border rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
+                            isDark ? 'bg-white/5 border-white/10 text-white' : 'bg-surface-container border-outline-variant/30 text-on-surface'
+                          } ${!isEditing ? 'opacity-80 cursor-not-allowed' : 'focus:border-primary'}`}
                         />
                       </div>
                     </div>
@@ -681,201 +788,42 @@ export default function AccountModal({
               </div>
             )}
 
-            {/* 2. PESTAÑA: DIRECCIONES */}
+            {/* 2. PESTAÑA: DIRECCIONES (PRÓXIMAMENTE) */}
             {tab === 'direcciones' && (
               <div className="space-y-6">
                 <div className="flex items-center justify-between border-b pb-4 dark:border-white/5">
                   <div>
-                    <h3 className="font-headline text-xl font-bold">Mis direcciones</h3>
-                    <p className="text-xs text-gray-400 mt-0.5">Guarda tus domicilios habituales para comprar en 1 clic.</p>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-headline text-xl font-bold">Direcciones de Entrega</h3>
+                      <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+                        isDark ? 'bg-[#e2bd6c]/20 text-[#e2bd6c] border border-[#e2bd6c]/30' : 'bg-primary/10 text-primary border border-primary/20'
+                      }`}>
+                        Próximamente
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-400 mt-1">Configuración para futuras entregas y despachos a domicilio.</p>
                   </div>
-                  {!showAddAddress && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAddAddress(true)}
-                      className={`flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-xl border transition-all hover:scale-105 cursor-pointer ${
-                        isDark ? 'border-[#e2bd6c]/40 text-[#e2bd6c] hover:bg-[#e2bd6c]/10' : 'border-primary/40 text-primary hover:bg-primary/10'
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[16px]">add</span>
-                      <span>Nueva dirección</span>
-                    </button>
-                  )}
                 </div>
 
-                {/* Formulario para Agregar Nueva Dirección */}
-                {showAddAddress && (
-                  <form onSubmit={handleGuardarNuevaDireccion} className={`p-5 rounded-2xl border space-y-4 animate-in fade-in ${
-                    isDark ? 'bg-white/5 border-white/10' : 'bg-surface-container/60 border-outline-variant/30'
+                <div className={`p-8 md:p-12 rounded-3xl border text-center flex flex-col items-center justify-center max-w-lg mx-auto my-6 space-y-4 ${
+                  isDark ? 'bg-white/5 border-white/10' : 'bg-surface-container/50 border-outline-variant/30'
+                }`}>
+                  <div className={`w-16 h-16 rounded-3xl flex items-center justify-center shadow-lg ${
+                    isDark ? 'bg-[#e2bd6c]/15 text-[#e2bd6c] border border-[#e2bd6c]/30' : 'bg-primary/10 text-primary border border-primary/20'
                   }`}>
-                    <div className="flex items-center justify-between pb-2 border-b dark:border-white/5">
-                      <h4 className="text-xs font-black uppercase tracking-wider">Nueva Dirección</h4>
-                      <button
-                        type="button"
-                        onClick={() => setShowAddAddress(false)}
-                        className="text-xs text-gray-400 hover:text-white"
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[10px] font-bold uppercase tracking-wider mb-1 text-gray-400">Alias (Ej. Casa, Trabajo)</label>
-                        <input
-                          type="text"
-                          required
-                          value={nuevaDir.alias}
-                          onChange={e => setNuevaDir({ ...nuevaDir, alias: e.target.value })}
-                          placeholder="Ej. Casa"
-                          className="w-full border rounded-xl px-3 py-2 text-xs font-medium dark:bg-white/5 dark:border-white/10"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold uppercase tracking-wider mb-1 text-gray-400">Quién recibe</label>
-                        <input
-                          type="text"
-                          required
-                          value={nuevaDir.destinatario}
-                          onChange={e => setNuevaDir({ ...nuevaDir, destinatario: e.target.value })}
-                          placeholder="Nombre y Apellido"
-                          className="w-full border rounded-xl px-3 py-2 text-xs font-medium dark:bg-white/5 dark:border-white/10"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-12 gap-3">
-                      <div className="col-span-8">
-                        <label className="block text-[10px] font-bold uppercase tracking-wider mb-1 text-gray-400">Calle</label>
-                        <input
-                          type="text"
-                          required
-                          value={nuevaDir.calle}
-                          onChange={e => setNuevaDir({ ...nuevaDir, calle: e.target.value })}
-                          placeholder="Ej. Av. Valparaíso"
-                          className="w-full border rounded-xl px-3 py-2 text-xs font-medium dark:bg-white/5 dark:border-white/10"
-                        />
-                      </div>
-                      <div className="col-span-4">
-                        <label className="block text-[10px] font-bold uppercase tracking-wider mb-1 text-gray-400">Número</label>
-                        <input
-                          type="text"
-                          required
-                          value={nuevaDir.numero}
-                          onChange={e => setNuevaDir({ ...nuevaDir, numero: e.target.value })}
-                          placeholder="1234"
-                          className="w-full border rounded-xl px-3 py-2 text-xs font-medium dark:bg-white/5 dark:border-white/10"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[10px] font-bold uppercase tracking-wider mb-1 text-gray-400">Depto / Casa / Torre (Opcional)</label>
-                        <input
-                          type="text"
-                          value={nuevaDir.depto}
-                          onChange={e => setNuevaDir({ ...nuevaDir, depto: e.target.value })}
-                          placeholder="Depto 402"
-                          className="w-full border rounded-xl px-3 py-2 text-xs font-medium dark:bg-white/5 dark:border-white/10"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold uppercase tracking-wider mb-1 text-gray-400">Comuna</label>
-                        <input
-                          type="text"
-                          required
-                          value={nuevaDir.comuna}
-                          onChange={e => setNuevaDir({ ...nuevaDir, comuna: e.target.value })}
-                          placeholder="Ej. Viña del Mar, Santiago"
-                          className="w-full border rounded-xl px-3 py-2 text-xs font-medium dark:bg-white/5 dark:border-white/10"
-                        />
-                      </div>
-                    </div>
-
-                    <label className="flex items-center gap-2 cursor-pointer pt-1">
-                      <input
-                        type="checkbox"
-                        checked={nuevaDir.esFavorita}
-                        onChange={e => setNuevaDir({ ...nuevaDir, esFavorita: e.target.checked })}
-                        className="rounded text-primary focus:ring-primary w-4 h-4"
-                      />
-                      <span className="text-xs font-bold">Marcar como mi ubicación favorita predeterminada</span>
-                    </label>
-
-                    <div className="flex justify-end pt-2">
-                      <button
-                        type="submit"
-                        disabled={loading}
-                        className={`px-6 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all ${
-                          isDark ? 'bg-[#e2bd6c] text-black' : 'bg-primary text-on-primary'
-                        }`}
-                      >
-                        {loading ? 'Guardando...' : 'Guardar Dirección'}
-                      </button>
-                    </div>
-                  </form>
-                )}
-
-                {/* Tarjetas de Direcciones Guardadas (idéntico a la captura 3) */}
-                {direcciones.length === 0 ? (
-                  <div className="text-center py-16 opacity-60 flex flex-col items-center">
-                    <span className="material-symbols-outlined text-4xl mb-2 text-gray-400">location_off</span>
-                    <p className="text-sm font-bold">No tienes direcciones registradas aún.</p>
-                    <p className="text-xs text-gray-400 mt-1">Agrega una para autocompletar tus compras en la bolsa.</p>
+                    <span className="material-symbols-outlined text-3xl">local_shipping</span>
                   </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {direcciones.map(dir => (
-                      <div
-                        key={dir.id}
-                        className={`p-5 rounded-2xl border transition-all flex flex-col justify-between ${
-                          isDark ? 'bg-white/5 border-white/10' : 'bg-white border-outline-variant/30 shadow-xs'
-                        } ${dir.esFavorita ? (isDark ? 'ring-2 ring-[#e2bd6c]/50' : 'ring-2 ring-primary/40') : ''}`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="font-headline font-bold text-sm">{dir.alias}</span>
-                            {dir.esFavorita && (
-                              <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                                isDark ? 'bg-[#e2bd6c]/20 text-[#e2bd6c]' : 'bg-primary/10 text-primary'
-                              }`}>
-                                Favorita
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs font-bold text-gray-300 dark:text-gray-200">{dir.destinatario}</p>
-                          <p className="text-xs text-gray-400 mt-1 leading-relaxed">
-                            {dir.calle} {dir.numero}{dir.depto ? `, Depto ${dir.depto}` : ''}<br />
-                            {dir.comuna}, {dir.region || 'Chile'}
-                          </p>
-                        </div>
-
-                        <div className="pt-4 mt-4 border-t flex items-center justify-between dark:border-white/5">
-                          <label className="flex items-center gap-2 cursor-pointer select-none">
-                            <input
-                              type="radio"
-                              name="direccion_favorita"
-                              checked={Boolean(dir.esFavorita)}
-                              onChange={() => handleToggleFavorita(dir.id)}
-                              className="text-primary focus:ring-primary w-3.5 h-3.5 cursor-pointer"
-                            />
-                            <span className="text-[11px] font-bold text-gray-400 hover:text-white">
-                              {dir.esFavorita ? 'Ubicación favorita' : 'Hacer favorita'}
-                            </span>
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => handleEliminarDireccion(dir.id)}
-                            className="text-xs font-bold text-red-500 hover:underline cursor-pointer"
-                          >
-                            Eliminar
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                  <h4 className="font-headline text-lg font-bold">Envíos a Domicilio en Preparación</h4>
+                  <p className="text-xs text-gray-400 leading-relaxed max-w-md">
+                    Esta sección nos servirá para que más adelante puedas registrar tus direcciones y recibir compras a domicilio. Por ahora no está habilitado, ya que las entregas y retiros se coordinan directamente a través de WhatsApp.
+                  </p>
+                  <div className={`px-4 py-2.5 rounded-2xl text-[11px] font-bold border inline-flex items-center gap-2 ${
+                    isDark ? 'bg-[#1e1e1e] border-white/10 text-gray-300' : 'bg-white border-outline-variant/30 text-on-surface-variant'
+                  }`}>
+                    <span className="material-symbols-outlined text-emerald-500 text-[16px]">chat</span>
+                    <span>Los pedidos se coordinan y retiran directamente por WhatsApp.</span>
                   </div>
-                )}
+                </div>
               </div>
             )}
 
@@ -923,10 +871,27 @@ export default function AccountModal({
                       .map(p => (
                         <div
                           key={p.id}
-                          className={`p-3 rounded-2xl border transition-all flex flex-col justify-between ${
+                          className={`relative p-3 rounded-2xl border transition-all flex flex-col justify-between ${
                             isDark ? 'bg-white/5 border-white/10' : 'bg-white border-outline-variant/30 shadow-xs'
                           }`}
                         >
+                          {/* Botón para remover de favoritos */}
+                          {onToggleFavorito && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleFavorito(p.id);
+                              }}
+                              className="absolute top-4 right-4 z-10 w-7 h-7 rounded-full bg-white dark:bg-black/70 text-rose-500 shadow-md flex items-center justify-center hover:scale-110 active:scale-90 transition-transform cursor-pointer"
+                              title="Eliminar de favoritos"
+                            >
+                              <span className="material-symbols-outlined text-[15px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                                favorite
+                              </span>
+                            </button>
+                          )}
+
                           <div
                             className="aspect-square rounded-xl overflow-hidden cursor-pointer"
                             onClick={() => onViewProduct && onViewProduct(p)}

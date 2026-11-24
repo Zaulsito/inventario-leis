@@ -4,8 +4,11 @@ export function mergeCarts(localCart, dbCart) {
     localCart.forEach(localItem => {
       const existingIdx = merged.findIndex(dbItem => dbItem.idCart === localItem.idCart);
       if (existingIdx > -1) {
-        const combinedQty = merged[existingIdx].cantidad + localItem.cantidad;
-        merged[existingIdx].cantidad = Math.min(combinedQty, merged[existingIdx].maxStock);
+        // El producto ya existe en el carrito: no sumamos cantidades para evitar duplicados en recargas (F5).
+        // Se preserva la cantidad existente (o la mayor si cambió como invitado), respetando el stock disponible.
+        const targetQty = Math.max(merged[existingIdx].cantidad, localItem.cantidad);
+        const maxStock = merged[existingIdx].maxStock || localItem.maxStock || 99;
+        merged[existingIdx].cantidad = Math.min(targetQty, maxStock);
       } else {
         merged.push(localItem);
       }
