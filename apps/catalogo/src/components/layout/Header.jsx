@@ -104,7 +104,8 @@ export default function Header({
           </span>
         </button>
 
-        {/* Botón de Guía de Compra / Ayuda */}
+        {/* Botón de Guía de Compra / Ayuda (deshabilitado temporalmente hasta nuevo aviso) */}
+        {/*
         <button 
           onClick={() => {
             setShowTutorial(prev => {
@@ -126,6 +127,7 @@ export default function Header({
         >
           <span className="material-symbols-outlined text-[19px]">help</span>
         </button>
+        */}
 
         {/* Perfil de Usuario / Login */}
         {currentUser ? (
