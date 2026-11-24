@@ -5,13 +5,37 @@ export default function VideoTutorialModal({ isOpen, onClose, isDark }) {
   const simulatorRef = useRef(null);
   const [videoIsPlaying, setVideoIsPlaying] = useState(false);
   const [videoCurrentTime, setVideoCurrentTime] = useState(0);
-  const [videoDuration, setVideoDuration] = useState(25);
-  const [videoIsMuted, setVideoIsMuted] = useState(false);
+  const [videoDuration, setVideoDuration] = useState(83);
+  const [videoIsMuted, setVideoIsMuted] = useState(true);
+  const [isVideoLoading, setIsVideoLoading] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  // Formateo correcto de minutos y segundos (ej: 1:23)
   const formatVideoTime = (seconds) => {
-    const secs = Math.floor(seconds || 0);
-    return `0:${secs < 10 ? '0' : ''}${secs}`;
+    const totalSecs = Math.floor(seconds || 0);
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+  };
+
+  const handleTogglePlay = () => {
+    if (!videoRef.current) return;
+    if (videoIsPlaying) {
+      videoRef.current.pause();
+    } else {
+      videoRef.current.play().catch(err => {
+        console.log("Error al reproducir video:", err);
+      });
+    }
+  };
+
+  const handleToggleMute = (e) => {
+    if (e) e.stopPropagation();
+    const newMuted = !videoIsMuted;
+    setVideoIsMuted(newMuted);
+    if (videoRef.current) {
+      videoRef.current.muted = newMuted;
+    }
   };
 
   const toggleFullscreen = () => {
@@ -68,10 +92,15 @@ export default function VideoTutorialModal({ isOpen, onClose, isDark }) {
   // Controlar la reproducción del video al abrir/cerrar el modal
   useEffect(() => {
     if (isOpen) {
+      setIsVideoLoading(true);
       const playTimer = setTimeout(() => {
         if (videoRef.current) {
+          videoRef.current.muted = true;
+          setVideoIsMuted(true);
           videoRef.current.play().catch((err) => {
-            console.log("El navegador bloqueó el autoplay", err);
+            console.log("El navegador requirió interacción del usuario para reproducir:", err);
+            setVideoIsPlaying(false);
+            setIsVideoLoading(false);
           });
         }
       }, 150);
@@ -81,6 +110,8 @@ export default function VideoTutorialModal({ isOpen, onClose, isDark }) {
         videoRef.current.pause();
         videoRef.current.currentTime = 0;
       }
+      setVideoIsPlaying(false);
+      setIsVideoLoading(false);
     }
   }, [isOpen]);
 
@@ -135,24 +166,30 @@ export default function VideoTutorialModal({ isOpen, onClose, isDark }) {
               : 'h-[350px] xs:h-[370px] sm:h-auto sm:aspect-video rounded-3xl mb-5 shadow-2xl'
           }`}
         >
-          {/* Real Video Element */}
+          {/* Real Video Element con compatibilidad móvil total y autoplay silenciado */}
           <video
             ref={videoRef}
             src="/tutorial.mp4"
-            className="w-full h-full object-contain absolute inset-0 z-10"
-            onPlay={() => setVideoIsPlaying(true)}
-            onPause={() => setVideoIsPlaying(false)}
-            onTimeUpdate={(e) => setVideoCurrentTime(e.currentTarget.currentTime)}
-            onLoadedMetadata={(e) => setVideoDuration(e.currentTarget.duration || 25)}
-            onClick={() => {
-              if (videoRef.current) {
-                if (videoIsPlaying) {
-                  videoRef.current.pause();
-                } else {
-                  videoRef.current.play().catch(err => console.log(err));
-                }
-              }
+            className="w-full h-full object-contain absolute inset-0 z-10 cursor-pointer"
+            autoPlay
+            muted={videoIsMuted}
+            playsInline
+            webkit-playsinline="true"
+            preload="auto"
+            onPlay={() => {
+              setVideoIsPlaying(true);
+              setIsVideoLoading(false);
             }}
+            onPause={() => setVideoIsPlaying(false)}
+            onWaiting={() => setIsVideoLoading(true)}
+            onPlaying={() => setIsVideoLoading(false)}
+            onCanPlay={() => setIsVideoLoading(false)}
+            onTimeUpdate={(e) => setVideoCurrentTime(e.currentTarget.currentTime)}
+            onLoadedMetadata={(e) => {
+              setVideoDuration(e.currentTarget.duration || 83);
+              setIsVideoLoading(false);
+            }}
+            onClick={handleTogglePlay}
           />
 
           {/* Watermark de Marca */}
@@ -166,6 +203,43 @@ export default function VideoTutorialModal({ isOpen, onClose, isDark }) {
               Leis Catalog Tutorial
             </span>
           </div>
+
+          {/* Botón flotante para activar sonido si está silenciado */}
+          {videoIsPlaying && videoIsMuted && (
+            <button
+              type="button"
+              onClick={handleToggleMute}
+              className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 hover:bg-black/90 text-white text-[10px] sm:text-xs font-bold border border-[#e2bd6c]/40 backdrop-blur-md transition-all shadow-lg hover:scale-105 active:scale-95 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm text-[#e2bd6c]">volume_off</span>
+              <span>Activar Sonido</span>
+            </button>
+          )}
+
+          {/* Overlay central interactivo cuando está pausado */}
+          {!videoIsPlaying && !isVideoLoading && (
+            <div 
+              onClick={handleTogglePlay}
+              className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/40 backdrop-blur-[1px] transition-all cursor-pointer group/play"
+            >
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#e2bd6c] text-black flex items-center justify-center shadow-2xl shadow-[#e2bd6c]/40 group-hover/play:scale-110 active:scale-95 transition-transform">
+                <span className="material-symbols-outlined text-4xl sm:text-5xl ml-1">play_arrow</span>
+              </div>
+              <span className="mt-3 text-[11px] sm:text-xs font-bold text-white tracking-wider bg-black/60 px-3.5 py-1 rounded-full border border-white/10 shadow-md">
+                Toca para reproducir
+              </span>
+            </div>
+          )}
+
+          {/* Spinner de Carga mientras el video se bufferiza */}
+          {isVideoLoading && (
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm pointer-events-none">
+              <div className="w-10 h-10 border-3 border-[#e2bd6c]/20 border-t-[#e2bd6c] rounded-full animate-spin mb-3" />
+              <span className="text-[11px] sm:text-xs font-semibold text-white/80 tracking-wider">
+                Cargando tutorial...
+              </span>
+            </div>
+          )}
 
           {/* Controles del Video Player Premium */}
           <div className={`absolute bottom-0 left-0 right-0 z-30 p-3 sm:p-4 bg-gradient-to-t from-black/95 via-black/50 to-transparent flex flex-col gap-1.5 sm:gap-2 transition-transform ${
@@ -181,7 +255,7 @@ export default function VideoTutorialModal({ isOpen, onClose, isDark }) {
                 const rect = e.currentTarget.getBoundingClientRect();
                 const clickX = e.clientX - rect.left;
                 const width = rect.width;
-                const newPct = clickX / width;
+                const newPct = Math.max(0, Math.min(1, clickX / width));
                 const newTime = newPct * videoDuration;
                 if (videoRef.current) {
                   videoRef.current.currentTime = newTime;
@@ -192,11 +266,11 @@ export default function VideoTutorialModal({ isOpen, onClose, isDark }) {
               <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden relative">
                 <div 
                   className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#e2bd6c] to-primary transition-all duration-75"
-                  style={{ width: `${(videoCurrentTime / videoDuration) * 100}%` }}
+                  style={{ width: `${(videoCurrentTime / (videoDuration || 1)) * 100}%` }}
                 />
                 <div 
                   className="absolute h-2.5 w-2.5 rounded-full bg-white border border-[#e2bd6c] -top-[3px] -ml-1 opacity-0 sm:group-hover/timeline:opacity-100 transition-opacity pointer-events-none"
-                  style={{ left: `${(videoCurrentTime / videoDuration) * 100}%` }}
+                  style={{ left: `${(videoCurrentTime / (videoDuration || 1)) * 100}%` }}
                 />
               </div>
             </div>
@@ -208,15 +282,7 @@ export default function VideoTutorialModal({ isOpen, onClose, isDark }) {
               <div className="flex items-center gap-2 sm:gap-4">
                 <button 
                   type="button"
-                  onClick={() => {
-                    if (videoRef.current) {
-                      if (videoIsPlaying) {
-                        videoRef.current.pause();
-                      } else {
-                        videoRef.current.play().catch(err => console.log(err));
-                      }
-                    }
-                  }}
+                  onClick={handleTogglePlay}
                   className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center bg-white/10 hover:bg-white/20 transition-colors cursor-pointer text-white border-0"
                   title={videoIsPlaying ? 'Pausar' : 'Reproducir'}
                 >
@@ -239,7 +305,7 @@ export default function VideoTutorialModal({ isOpen, onClose, isDark }) {
                   <span className="material-symbols-outlined text-xs sm:text-sm">replay</span>
                 </button>
 
-                {/* Tiempo Transcurrido */}
+                {/* Tiempo Transcurrido Formateado */}
                 <span className="text-[9px] sm:text-[10px] font-mono text-gray-300">
                   {formatVideoTime(videoCurrentTime)} / {formatVideoTime(videoDuration)}
                 </span>
@@ -247,20 +313,14 @@ export default function VideoTutorialModal({ isOpen, onClose, isDark }) {
 
               {/* Leyenda del Video */}
               <span className="text-[8px] sm:text-[9px] uppercase tracking-widest font-black text-[#e2bd6c] hidden xs:inline-block bg-[#e2bd6c]/10 border border-[#e2bd6c]/20 px-2 py-0.5 rounded">
-                Reproduciendo Tutorial
+                {videoIsPlaying ? 'Reproduciendo Tutorial' : 'Pausado'}
               </span>
 
               {/* Controles de la derecha (Silenciar, Pantalla Completa) */}
               <div className="flex items-center gap-2 sm:gap-3">
                 <button 
                   type="button"
-                  onClick={() => {
-                    const newMuted = !videoIsMuted;
-                    setVideoIsMuted(newMuted);
-                    if (videoRef.current) {
-                      videoRef.current.muted = newMuted;
-                    }
-                  }}
+                  onClick={handleToggleMute}
                   className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer text-white border-0"
                   title={videoIsMuted ? 'Activar Sonido' : 'Silenciar'}
                 >
