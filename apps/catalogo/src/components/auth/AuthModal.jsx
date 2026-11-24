@@ -3,6 +3,16 @@ import { db, auth } from '../../config/firebase';
 import { collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { fetchSignInMethodsForEmail } from 'firebase/auth';
 
+const CODIGOS_PAIS = [
+  { codigo: '+56', pais: 'Chile', flag: '🇨🇱' },
+  { codigo: '+54', pais: 'Argentina', flag: '🇦🇷' },
+  { codigo: '+51', pais: 'Perú', flag: '🇵🇪' },
+  { codigo: '+57', pais: 'Colombia', flag: '🇨🇴' },
+  { codigo: '+52', pais: 'México', flag: '🇲🇽' },
+  { codigo: '+1', pais: 'EE.UU.', flag: '🇺🇸' },
+  { codigo: '+34', pais: 'España', flag: '🇪🇸' },
+];
+
 export default function AuthModal({
   isOpen,
   onClose,
@@ -34,6 +44,7 @@ export default function AuthModal({
 
   const [phoneStatus, setPhoneStatus] = useState(null); // { exists: boolean, message: string } | null
   const [isCheckingPhone, setIsCheckingPhone] = useState(false);
+  const [codigoPaisReg, setCodigoPaisReg] = useState('+56');
 
   // Limpiar estados cuando cambia de pestaña o se abre/cierra el modal
   useEffect(() => {
@@ -307,26 +318,45 @@ export default function AuthModal({
                   <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ml-1 ${isDark ? 'text-gray-400' : 'text-outline'}`}>
                     Número de WhatsApp
                   </label>
-                  <input 
-                    type="tel" 
-                    autoComplete="new-whatsapp"
-                    value={authForm.whatsapp}
-                    onChange={e => {
-                      setAuthForm({...authForm, whatsapp: e.target.value});
-                      if (phoneStatus) setPhoneStatus(null);
-                    }}
-                    required
-                    className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none font-medium transition-colors ${
-                      isDark ? 'bg-white/5 text-white' : 'bg-surface-container text-on-surface'
-                    } ${
-                      phoneStatus
-                        ? (phoneStatus.exists 
-                            ? 'border-amber-500/70 focus:border-amber-500' 
-                            : 'border-emerald-500/70 focus:border-emerald-500')
-                        : (isDark ? 'border-white/10 focus:border-[#e2bd6c]' : 'border-outline-variant/30 focus:border-primary')
-                    }`}
-                    placeholder="+56 9 1234 5678"
-                  />
+                  <div className="grid grid-cols-12 gap-2">
+                    <div className="col-span-4 sm:col-span-3">
+                      <select
+                        value={codigoPaisReg}
+                        onChange={e => setCodigoPaisReg(e.target.value)}
+                        className={`w-full border rounded-xl px-2 py-3 text-xs font-bold ${
+                          isDark ? 'bg-white/5 border-white/10 text-white' : 'bg-surface-container border-outline-variant/30 text-on-surface'
+                        }`}
+                      >
+                        {CODIGOS_PAIS.map(c => (
+                          <option key={c.codigo} value={c.codigo} className={isDark ? 'bg-[#1e1e1e]' : 'bg-white'}>
+                            {c.flag} {c.codigo}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-span-8 sm:col-span-9">
+                      <input 
+                        type="tel" 
+                        autoComplete="new-whatsapp"
+                        value={authForm.whatsapp}
+                        onChange={e => {
+                          setAuthForm({...authForm, whatsapp: e.target.value});
+                          if (phoneStatus) setPhoneStatus(null);
+                        }}
+                        required
+                        className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none font-medium transition-colors ${
+                          isDark ? 'bg-white/5 text-white' : 'bg-surface-container text-on-surface'
+                        } ${
+                          phoneStatus
+                            ? (phoneStatus.exists 
+                                ? 'border-amber-500/70 focus:border-amber-500' 
+                                : 'border-emerald-500/70 focus:border-emerald-500')
+                            : (isDark ? 'border-white/10 focus:border-[#e2bd6c]' : 'border-outline-variant/30 focus:border-primary')
+                        }`}
+                        placeholder="9 1234 5678"
+                      />
+                    </div>
+                  </div>
                   
                   {/* Feedback en tiempo real para Teléfono en Registro */}
                   {isCheckingPhone && (

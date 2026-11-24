@@ -23,7 +23,9 @@ export default function ProductCard({
   añadirAlCarrito,
   actualizarCantidad,
   eliminarDelCarrito,
-  animateFlyToCart
+  animateFlyToCart,
+  isFavorito,
+  onToggleFavorito
 }) {
   const tieneVariantes = p.variantes && p.variantes.length > 0;
   const cartItem = !tieneVariantes ? carrito.find(item => item.productoId === p.id) : null;
@@ -104,10 +106,27 @@ export default function ProductCard({
           ) : null}
         </div>
 
-        {/* Botón flotante para ver detalle rápido (Aparece al pasar el mouse en desktop) */}
-        <div className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white/90 dark:bg-black/70 backdrop-blur-md flex items-center justify-center text-on-surface dark:text-white opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-md hover:scale-110">
-          <span className="material-symbols-outlined text-sm">visibility</span>
-        </div>
+        {/* Botón flotante de Favorito ❤️ */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (onToggleFavorito) onToggleFavorito();
+          }}
+          className={`absolute top-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 shadow-md active:scale-90 cursor-pointer ${
+            isFavorito
+              ? 'bg-white text-rose-500 opacity-100 scale-105 shadow-rose-500/20'
+              : 'bg-white/80 dark:bg-black/60 text-gray-500 dark:text-gray-300 hover:text-rose-500 opacity-70 hover:opacity-100 hover:scale-110 backdrop-blur-xs'
+          }`}
+          title={isFavorito ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+        >
+          <span
+            className="material-symbols-outlined text-[17px] transition-transform active:scale-125"
+            style={isFavorito ? { fontVariationSettings: "'FILL' 1" } : {}}
+          >
+            favorite
+          </span>
+        </button>
 
         {/* Imagen del producto */}
         {cardFoto ? (

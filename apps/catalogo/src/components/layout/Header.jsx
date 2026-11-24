@@ -12,6 +12,7 @@ export default function Header({
   currentUser,
   userData,
   handleLogout,
+  onOpenAccount,
   onOpenEditProfile,
   onOpenResetPassword,
   setShowAuthModal,
@@ -134,56 +135,185 @@ export default function Header({
           <div className="relative">
             <button 
               onClick={() => setShowProfileMenu(!showProfileMenu)}
-              className={`w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center transition-all cursor-pointer active:scale-90 border ${
-                isDark ? 'bg-[#e2bd6c]/15 text-[#e2bd6c] border-[#e2bd6c]/40 hover:bg-[#e2bd6c]/25' : 'bg-primary/10 text-primary border-primary/30 hover:bg-primary/20 shadow-xs'
+              className={`flex items-center gap-2 md:gap-2.5 p-1 sm:px-3 sm:py-1.5 rounded-full border transition-all cursor-pointer active:scale-95 ${
+                isDark 
+                  ? 'bg-[#181818] border-white/10 hover:border-[#e2bd6c]/40 text-white' 
+                  : 'bg-white border-outline-variant/35 hover:border-primary/40 text-on-surface shadow-xs'
               }`}
+              title="Mi Cuenta"
             >
-              <span className="font-black text-xs md:text-sm">{currentUser.displayName ? currentUser.displayName.charAt(0).toUpperCase() : 'U'}</span>
+              {/* Avatar con inicial */}
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs shrink-0 shadow-xs ${
+                isDark ? 'bg-[#e2bd6c] text-black font-black' : 'bg-primary text-on-primary'
+              }`}>
+                {(userData?.apodo || currentUser.displayName || 'U').charAt(0).toUpperCase()}
+              </div>
+
+              {/* Saludo y Mi Cuenta (visible desde pantallas sm en adelante) */}
+              <div className="text-left hidden sm:flex flex-col justify-center pr-1 leading-tight select-none">
+                <span className={`text-[11px] font-black truncate max-w-[125px] ${isDark ? 'text-white' : 'text-on-surface'}`}>
+                  ¡Hola, {userData?.apodo || currentUser.displayName?.split(' ')[0] || 'Cliente'}!
+                </span>
+                <span className={`text-[10px] font-bold flex items-center gap-0.5 ${isDark ? 'text-[#e2bd6c]' : 'text-primary'}`}>
+                  <span>Mi cuenta</span>
+                  <span className={`material-symbols-outlined text-[14px] transition-transform duration-200 ${showProfileMenu ? 'rotate-180' : ''}`}>
+                    expand_more
+                  </span>
+                </span>
+              </div>
             </button>
+
+            {/* Dropdown Menú Mi Cuenta (Diseño idéntico a Falabella / Cencosud con toque Leis) */}
             {showProfileMenu && (
               <>
                 <div className="fixed inset-0 z-[110]" onClick={() => setShowProfileMenu(false)} />
-                <div className={`absolute right-0 top-full mt-2 w-52 border rounded-2xl shadow-2xl z-[120] p-1.5 backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-200 ${
-                  isDark ? 'bg-[#1e1e1e]/95 border-white/10 text-white shadow-black/80' : 'bg-white/95 border-outline-variant/25 text-on-surface shadow-black/15'
+                <div className={`absolute right-0 top-full mt-2 w-64 border rounded-3xl shadow-2xl z-[120] overflow-hidden backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-200 ${
+                  isDark ? 'bg-[#1a1a1a]/95 border-white/10 text-white shadow-black/80' : 'bg-white/95 border-outline-variant/25 text-on-surface shadow-black/15'
                 }`}>
-                  <div className={`px-3.5 py-2.5 border-b mb-1 ${isDark ? 'border-white/10' : 'border-outline-variant/10'}`}>
-                    <p className={`text-xs font-black truncate ${isDark ? 'text-white' : 'text-on-surface'}`}>{currentUser.displayName}</p>
-                    <p className={`text-[10px] truncate ${isDark ? 'text-gray-400' : 'text-outline'}`}>{currentUser.email}</p>
+                  {/* Cabecera del Menú */}
+                  <div className={`p-4 border-b flex items-center gap-3 ${isDark ? 'border-white/10 bg-white/5' : 'border-outline-variant/10 bg-surface-container/40'}`}>
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center font-black text-sm shrink-0 ${
+                      isDark ? 'bg-[#e2bd6c] text-black' : 'bg-primary text-on-primary'
+                    }`}>
+                      {(userData?.apodo || currentUser.displayName || 'U').charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-xs font-black truncate ${isDark ? 'text-white' : 'text-on-surface'}`}>
+                        ¡Hola, {userData?.apodo || currentUser.displayName || 'Cliente'}!
+                      </p>
+                      <p className={`text-[10px] truncate ${isDark ? 'text-gray-400' : 'text-outline'}`}>
+                        {currentUser.email}
+                      </p>
+                    </div>
                   </div>
-                  <button 
-                    onClick={() => {
-                      onOpenEditProfile();
-                      setShowProfileMenu(false);
-                    }}
-                    className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-2 cursor-pointer ${
-                      isDark ? 'text-white hover:bg-white/10' : 'text-on-surface hover:bg-black/5'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[17px]">edit</span>
-                    Editar Perfil
-                  </button>
-                  <button 
-                    onClick={() => {
-                      onOpenResetPassword();
-                      setShowProfileMenu(false);
-                    }}
-                    className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-2 cursor-pointer ${
-                      isDark ? 'text-white hover:bg-white/10' : 'text-on-surface hover:bg-black/5'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[17px]">lock_reset</span>
-                    Restablecer Contraseña
-                  </button>
-                  <button 
-                    onClick={() => {
-                      setShowProfileMenu(false);
-                      handleLogout();
-                    }}
-                    className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-2 cursor-pointer text-red-500 hover:bg-red-500/10 mt-1`}
-                  >
-                    <span className="material-symbols-outlined text-[17px]">logout</span>
-                    Cerrar Sesión
-                  </button>
+
+                  {/* Opciones del Menú */}
+                  <div className="divide-y divide-outline-variant/10 dark:divide-white/5">
+                    {/* Mis compras */}
+                    <button 
+                      onClick={() => {
+                        setShowProfileMenu(false);
+                        if (onOpenAccount) onOpenAccount('compras');
+                      }}
+                      className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-colors cursor-pointer group ${
+                        isDark ? 'hover:bg-white/5 text-gray-200' : 'hover:bg-surface-variant/40 text-on-surface'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className={`material-symbols-outlined text-[19px] ${isDark ? 'text-[#e2bd6c]' : 'text-primary'}`}>
+                          shopping_bag
+                        </span>
+                        <span>Mis compras</span>
+                      </span>
+                      <span className="material-symbols-outlined text-[16px] text-gray-400 group-hover:translate-x-0.5 transition-transform">
+                        chevron_right
+                      </span>
+                    </button>
+
+                    {/* Mis direcciones */}
+                    <button 
+                      onClick={() => {
+                        setShowProfileMenu(false);
+                        if (onOpenAccount) onOpenAccount('direcciones');
+                      }}
+                      className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-colors cursor-pointer group ${
+                        isDark ? 'hover:bg-white/5 text-gray-200' : 'hover:bg-surface-variant/40 text-on-surface'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className={`material-symbols-outlined text-[19px] ${isDark ? 'text-[#e2bd6c]' : 'text-primary'}`}>
+                          location_on
+                        </span>
+                        <span>Mis direcciones</span>
+                      </span>
+                      <span className="material-symbols-outlined text-[16px] text-gray-400 group-hover:translate-x-0.5 transition-transform">
+                        chevron_right
+                      </span>
+                    </button>
+
+                    {/* Datos personales */}
+                    <button 
+                      onClick={() => {
+                        setShowProfileMenu(false);
+                        if (onOpenAccount) onOpenAccount('perfil');
+                        else if (onOpenEditProfile) onOpenEditProfile();
+                      }}
+                      className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-colors cursor-pointer group ${
+                        isDark ? 'hover:bg-white/5 text-gray-200' : 'hover:bg-surface-variant/40 text-on-surface'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className={`material-symbols-outlined text-[19px] ${isDark ? 'text-[#e2bd6c]' : 'text-primary'}`}>
+                          person
+                        </span>
+                        <span>Datos personales</span>
+                      </span>
+                      <span className="material-symbols-outlined text-[16px] text-gray-400 group-hover:translate-x-0.5 transition-transform">
+                        chevron_right
+                      </span>
+                    </button>
+
+                    {/* Favoritos */}
+                    <button 
+                      onClick={() => {
+                        setShowProfileMenu(false);
+                        if (onOpenAccount) onOpenAccount('favoritos');
+                      }}
+                      className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-colors cursor-pointer group ${
+                        isDark ? 'hover:bg-white/5 text-gray-200' : 'hover:bg-surface-variant/40 text-on-surface'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className="material-symbols-outlined text-[19px] text-rose-500">
+                          favorite
+                        </span>
+                        <span>Favoritos</span>
+                      </span>
+                      <span className="material-symbols-outlined text-[16px] text-gray-400 group-hover:translate-x-0.5 transition-transform">
+                        chevron_right
+                      </span>
+                    </button>
+
+                    {/* ¿Necesitas ayuda? (Soporte WhatsApp) */}
+                    <a 
+                      href="https://wa.me/56964963826?text=Hola%20Leis,%20necesito%20ayuda%20con%20mi%20cuenta"
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      onClick={() => setShowProfileMenu(false)}
+                      className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-colors cursor-pointer group ${
+                        isDark ? 'hover:bg-white/5 text-gray-200' : 'hover:bg-surface-variant/40 text-on-surface'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className="material-symbols-outlined text-[19px] text-emerald-500">
+                          chat
+                        </span>
+                        <span>¿Necesitas ayuda?</span>
+                      </span>
+                      <span className="material-symbols-outlined text-[16px] text-gray-400 group-hover:translate-x-0.5 transition-transform">
+                        chevron_right
+                      </span>
+                    </a>
+
+                    {/* Salir de mi cuenta */}
+                    <button 
+                      onClick={() => {
+                        setShowProfileMenu(false);
+                        handleLogout();
+                      }}
+                      className={`w-full px-4 py-3.5 flex items-center justify-between text-xs font-bold transition-colors cursor-pointer text-red-500 hover:bg-red-500/10 group`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className="material-symbols-outlined text-[19px]">
+                          logout
+                        </span>
+                        <span>Salir de mi cuenta</span>
+                      </span>
+                      <span className="material-symbols-outlined text-[16px] text-red-400 group-hover:translate-x-0.5 transition-transform">
+                        chevron_right
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </>
             )}

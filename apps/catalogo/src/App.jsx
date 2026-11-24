@@ -5,6 +5,7 @@ import CheckoutModal from './components/cart/CheckoutModal'
 import CartDrawerModal from './components/cart/CartDrawerModal'
 import { VideoTutorialModal, OrderStepsTutorial, InteractiveMascotTour } from './components/tutorial'
 import { AuthModal, EditProfileModal, DeleteAccountModal, ResetPasswordModal } from './components/auth'
+import AccountModal from './components/account/AccountModal'
 import { ProductCard, ProductDetailModal, QuickVariantModal, ImageViewerModal, CatalogHeaderControls, ProductPagination } from './components/product'
 import { FilterSidebar, Header, Footer } from './components/layout'
 import { HeroBanner } from './components/hero'
@@ -266,6 +267,37 @@ export default function CatalogoPublico() {
   } = useProductGallery({ selectedColorByProduct })
 
 
+  // Portal Mi Cuenta
+  const [showAccountModal, setShowAccountModal] = useState(false)
+  const [accountActiveTab, setAccountActiveTab] = useState('perfil')
+
+  const handleOpenAccount = (tab = 'perfil') => {
+    setAccountActiveTab(tab)
+    setShowAccountModal(true)
+  }
+
+  // Manejador de Favoritos (Wishlist con Corazón ❤️)
+  const handleToggleFavorito = async (productoId) => {
+    if (!currentUser) {
+      setAuthError('Inicia sesión o regístrate para guardar tus joyas favoritas ❤️')
+      setShowAuthModal(true)
+      return
+    }
+
+    try {
+      const favActuales = userData?.favoritos || []
+      const yaExiste = favActuales.includes(productoId)
+      const nuevos = yaExiste
+        ? favActuales.filter(id => id !== productoId)
+        : [...favActuales, productoId]
+
+      await setDoc(doc(db, 'usuarios', currentUser.uid), { favoritos: nuevos }, { merge: true })
+      setUserData(prev => ({ ...prev, favoritos: nuevos }))
+    } catch (err) {
+      console.error('Error al actualizar favorito:', err)
+    }
+  }
+
   // Auto Demo Hook
   const {
     isAutoDemo,
@@ -418,6 +450,7 @@ export default function CatalogoPublico() {
           currentUser={currentUser}
           userData={userData}
           handleLogout={handleLogout}
+          onOpenAccount={handleOpenAccount}
           onOpenEditProfile={() => {
             setEditProfileForm({
               nombre: currentUser?.displayName || '',
@@ -518,6 +551,8 @@ export default function CatalogoPublico() {
                   actualizarCantidad={actualizarCantidad}
                   eliminarDelCarrito={eliminarDelCarrito}
                   animateFlyToCart={animateFlyToCart}
+                  isFavorito={Boolean(userData?.favoritos?.includes(p.id))}
+                  onToggleFavorito={() => handleToggleFavorito(p.id)}
                 />
               ))}
             </div>
@@ -692,6 +727,24 @@ export default function CatalogoPublico() {
         setResetEmailSuccess={setResetEmailSuccess}
         isAutoDemo={isAutoDemo}
         autoDemoStep={autoDemoStep}
+      />
+
+      {/* MODAL MI CUENTA (PORTAL COMPLETO) */}
+      <AccountModal
+        isOpen={showAccountModal}
+        onClose={() => setShowAccountModal(false)}
+        isDark={isDark}
+        currentUser={currentUser}
+        userData={userData}
+        setUserData={setUserData}
+        activeTab={accountActiveTab}
+        setActiveTab={setAccountActiveTab}
+        productos={productos}
+        onAddToCart={añadirAlCarrito}
+        onViewProduct={(prod) => {
+          setProductoParaVer(prod)
+          setIndexImagenActual(0)
+        }}
       />
 
       {/* MODAL DE EDITAR PERFIL */}
