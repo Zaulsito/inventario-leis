@@ -1,4 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { db, auth } from '../../config/firebase';
+import { collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { fetchSignInMethodsForEmail } from 'firebase/auth';
 
 export default function AuthModal({
   isOpen,
@@ -25,6 +28,137 @@ export default function AuthModal({
   isAutoDemo,
   autoDemoStep
 }) {
+  // Estados para validación en tiempo real (Pilar 1 - Debounce 3s)
+  const [emailStatus, setEmailStatus] = useState(null); // { exists: boolean, message: string } | null
+  const [isCheckingEmail, setIsCheckingEmail] = useState(false);
+
+  const [phoneStatus, setPhoneStatus] = useState(null); // { exists: boolean, message: string } | null
+  const [isCheckingPhone, setIsCheckingPhone] = useState(false);
+
+  // Limpiar estados cuando cambia de pestaña o se abre/cierra el modal
+  useEffect(() => {
+    setEmailStatus(null);
+    setIsCheckingEmail(false);
+    setPhoneStatus(null);
+    setIsCheckingPhone(false);
+  }, [authTab, isOpen]);
+
+  // Debounce de 3 segundos para el Correo Electrónico
+  useEffect(() => {
+    if (authTab !== 'register' || !isOpen) return;
+
+    const email = authForm.email?.trim().toLowerCase() || '';
+    if (!email || !email.includes('@') || !email.includes('.') || email.length < 5) {
+      setEmailStatus(null);
+      setIsCheckingEmail(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setIsCheckingEmail(true);
+      try {
+        let exists = false;
+        // 1. Verificar métodos en Firebase Auth
+        try {
+          const methods = await fetchSignInMethodsForEmail(auth, email);
+          if (methods && methods.length > 0) exists = true;
+        } catch (e) {
+          // Ignorar si la enumeración está protegida por GCP
+        }
+
+        // 2. Verificar en Firestore colección 'usuarios'
+        if (!exists) {
+          try {
+            const q = query(
+              collection(db, 'usuarios'),
+              where('email', '==', email),
+              limit(1)
+            );
+            const snap = await getDocs(q);
+            if (!snap.empty) exists = true;
+          } catch (e) {
+            console.error('Error al consultar email en Firestore:', e);
+          }
+        }
+
+        if (exists) {
+          setEmailStatus({ exists: true, message: 'Este correo ya se encuentra registrado.' });
+        } else {
+          setEmailStatus({ exists: false, message: 'Correo disponible' });
+        }
+      } catch (err) {
+        console.error('Error verificando email:', err);
+      } finally {
+        setIsCheckingEmail(false);
+      }
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [authForm.email, authTab, isOpen]);
+
+  // Debounce de 3 segundos para el Teléfono / WhatsApp
+  useEffect(() => {
+    if (authTab !== 'register' || !isOpen) return;
+
+    const rawWhatsapp = authForm.whatsapp || '';
+    const cleanDigits = rawWhatsapp.replace(/\D/g, '');
+
+    if (cleanDigits.length < 8) {
+      setPhoneStatus(null);
+      setIsCheckingPhone(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setIsCheckingPhone(true);
+      try {
+        const phoneWithout56 = cleanDigits.startsWith('56') && cleanDigits.length > 9 
+          ? cleanDigits.slice(2) 
+          : cleanDigits;
+        const fullWithPlus = `+56${phoneWithout56}`;
+
+        let exists = false;
+        try {
+          const q1 = query(
+            collection(db, 'usuarios'),
+            where('whatsapp', '==', fullWithPlus),
+            limit(1)
+          );
+          const snap1 = await getDocs(q1);
+          if (!snap1.empty) exists = true;
+        } catch (e) {
+          console.error('Error al consultar whatsapp en Firestore (q1):', e);
+        }
+
+        if (!exists) {
+          try {
+            const q2 = query(
+              collection(db, 'usuarios'),
+              where('whatsapp', '==', phoneWithout56),
+              limit(1)
+            );
+            const snap2 = await getDocs(q2);
+            if (!snap2.empty) exists = true;
+          } catch (e) {
+            console.error('Error al consultar whatsapp en Firestore (q2):', e);
+          }
+        }
+
+        if (exists) {
+          setPhoneStatus({ exists: true, message: 'Este número de WhatsApp ya está registrado.' });
+        } else {
+          setPhoneStatus({ exists: false, message: 'Número disponible' });
+        }
+      } catch (err) {
+        console.error('Error verificando whatsapp:', err);
+      } finally {
+        setIsCheckingPhone(false);
+      }
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [authForm.whatsapp, authTab, isOpen]);
+
   if (!isOpen) return null;
 
   return (
@@ -113,13 +247,59 @@ export default function AuthModal({
                   type="email" 
                   autoComplete="new-email"
                   value={authForm.email}
-                  onChange={e => setAuthForm({...authForm, email: e.target.value})}
+                  onChange={e => {
+                    setAuthForm({...authForm, email: e.target.value});
+                    if (emailStatus) setEmailStatus(null);
+                  }}
                   required
-                  className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none font-medium ${
-                    isDark ? 'bg-white/5 border-white/10 focus:border-[#e2bd6c] text-white' : 'bg-surface-container border-outline-variant/30 focus:border-primary text-on-surface'
+                  className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none font-medium transition-colors ${
+                    isDark ? 'bg-white/5 text-white' : 'bg-surface-container text-on-surface'
+                  } ${
+                    authTab === 'register' && emailStatus
+                      ? (emailStatus.exists 
+                          ? 'border-amber-500/70 focus:border-amber-500' 
+                          : 'border-emerald-500/70 focus:border-emerald-500')
+                      : (isDark ? 'border-white/10 focus:border-[#e2bd6c]' : 'border-outline-variant/30 focus:border-primary')
                   }`}
                   placeholder="tu@correo.com"
                 />
+
+                {/* Feedback en tiempo real para Correo en Registro */}
+                {authTab === 'register' && (
+                  <>
+                    {isCheckingEmail && (
+                      <div className="flex items-center gap-1.5 text-[11px] text-gray-400 mt-1.5 ml-1 animate-pulse">
+                        <span className="w-2.5 h-2.5 border-2 border-gray-400/30 border-t-gray-400 rounded-full animate-spin"></span>
+                        <span>Comprobando correo...</span>
+                      </div>
+                    )}
+                    {!isCheckingEmail && emailStatus?.exists && (
+                      <div className="flex items-center justify-between mt-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 text-xs font-semibold animate-in fade-in">
+                        <span className="flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-[16px] shrink-0">warning</span>
+                          <span>{emailStatus.message}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthTab('login');
+                            setAuthError('');
+                            setAuthSuccess('');
+                          }}
+                          className="underline text-[11px] font-bold hover:opacity-80 shrink-0 ml-2 cursor-pointer"
+                        >
+                          Iniciar Sesión
+                        </button>
+                      </div>
+                    )}
+                    {!isCheckingEmail && emailStatus && !emailStatus.exists && (
+                      <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1.5 ml-1 animate-in fade-in">
+                        <span className="material-symbols-outlined text-[15px]">check_circle</span>
+                        <span>{emailStatus.message}</span>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
 
               {authTab === 'register' && (
@@ -131,13 +311,43 @@ export default function AuthModal({
                     type="tel" 
                     autoComplete="new-whatsapp"
                     value={authForm.whatsapp}
-                    onChange={e => setAuthForm({...authForm, whatsapp: e.target.value})}
+                    onChange={e => {
+                      setAuthForm({...authForm, whatsapp: e.target.value});
+                      if (phoneStatus) setPhoneStatus(null);
+                    }}
                     required
-                    className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none font-medium ${
-                      isDark ? 'bg-white/5 border-white/10 focus:border-[#e2bd6c] text-white' : 'bg-surface-container border-outline-variant/30 focus:border-primary text-on-surface'
+                    className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none font-medium transition-colors ${
+                      isDark ? 'bg-white/5 text-white' : 'bg-surface-container text-on-surface'
+                    } ${
+                      phoneStatus
+                        ? (phoneStatus.exists 
+                            ? 'border-amber-500/70 focus:border-amber-500' 
+                            : 'border-emerald-500/70 focus:border-emerald-500')
+                        : (isDark ? 'border-white/10 focus:border-[#e2bd6c]' : 'border-outline-variant/30 focus:border-primary')
                     }`}
                     placeholder="+56 9 1234 5678"
                   />
+                  
+                  {/* Feedback en tiempo real para Teléfono en Registro */}
+                  {isCheckingPhone && (
+                    <div className="flex items-center gap-1.5 text-[11px] text-gray-400 mt-1.5 ml-1 animate-pulse">
+                      <span className="w-2.5 h-2.5 border-2 border-gray-400/30 border-t-gray-400 rounded-full animate-spin"></span>
+                      <span>Comprobando número...</span>
+                    </div>
+                  )}
+                  {!isCheckingPhone && phoneStatus?.exists && (
+                    <div className="flex items-center gap-1.5 mt-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 text-xs font-semibold animate-in fade-in">
+                      <span className="material-symbols-outlined text-[16px] shrink-0">warning</span>
+                      <span>{phoneStatus.message}</span>
+                    </div>
+                  )}
+                  {!isCheckingPhone && phoneStatus && !phoneStatus.exists && (
+                    <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1.5 ml-1 animate-in fade-in">
+                      <span className="material-symbols-outlined text-[15px]">check_circle</span>
+                      <span>{phoneStatus.message}</span>
+                    </div>
+                  )}
+
                   <p className={`text-[10px] mt-1 ml-1 ${isDark ? 'text-gray-400' : 'text-outline'}`}>
                     Se usará para autocompletar tus pedidos.
                   </p>
@@ -193,8 +403,23 @@ export default function AuthModal({
               <div className="pt-2">
                 <button 
                   type="submit"
-                  disabled={isAuthLoading}
-                  className={`w-full py-4 rounded-2xl font-bold text-sm uppercase tracking-widest transition-all shadow-md disabled:opacity-50 flex items-center justify-center ${
+                  disabled={
+                    isAuthLoading || 
+                    (authTab === 'register' && (
+                      isCheckingEmail || 
+                      isCheckingPhone || 
+                      emailStatus?.exists || 
+                      phoneStatus?.exists
+                    ))
+                  }
+                  title={
+                    authTab === 'register' && emailStatus?.exists 
+                      ? 'Este correo ya está registrado' 
+                      : authTab === 'register' && phoneStatus?.exists 
+                        ? 'Este número ya está registrado' 
+                        : ''
+                  }
+                  className={`w-full py-4 rounded-2xl font-bold text-sm uppercase tracking-widest transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center ${
                     isDark ? 'bg-[#e2bd6c] text-black hover:bg-[#e2bd6c]/90' : 'bg-primary text-on-primary hover:bg-primary/90'
                   }`}
                 >
