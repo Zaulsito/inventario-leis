@@ -12,6 +12,7 @@ import { HeroBanner } from './components/hero'
 import { AutoDemoScreens } from './components/demo'
 import SplashScreen from './components/common/SplashScreen'
 import WhatsAppButton from './components/common/WhatsAppButton'
+import LegalModal from './components/common/LegalModal'
 import {
   useAutoDemo,
   useAuth,
@@ -125,6 +126,7 @@ export default function CatalogoPublico() {
   // Referencias para evitar condiciones de carrera en la sincronización del carrito
   const loadingCartFromDb = useRef(false)
   const lastLoadedUid = useRef(null)
+  const lastSyncedCartRef = useRef(null)
 
   // Auth Hook
   const authState = useAuth({
@@ -132,13 +134,15 @@ export default function CatalogoPublico() {
     setClienteWhatsapp: (val) => cartState.setClienteWhatsapp(val),
     setCarrito: (val) => cartState.setCarrito(val),
     loadingCartFromDb,
-    lastLoadedUid
+    lastLoadedUid,
+    lastSyncedCartRef
   })
 
   // Cart Hook
   const cartState = useCart({
     currentUser: authState.currentUser,
     loadingCartFromDb,
+    lastSyncedCartRef,
     tourStep,
     setTourStep,
     selectedColorByProduct,
@@ -274,6 +278,15 @@ export default function CatalogoPublico() {
   const handleOpenAccount = (tab = 'perfil') => {
     setAccountActiveTab(tab)
     setShowAccountModal(true)
+  }
+
+  // Modal Legal (Términos, Privacidad, Contacto)
+  const [showLegalModal, setShowLegalModal] = useState(false)
+  const [legalActiveTab, setLegalActiveTab] = useState('terminos')
+
+  const handleOpenLegal = (tab = 'terminos') => {
+    setLegalActiveTab(tab)
+    setShowLegalModal(true)
   }
 
   // Manejador de Favoritos (Wishlist con Corazón ❤️)
@@ -580,7 +593,7 @@ export default function CatalogoPublico() {
         )}
 
             {/* FOOTER DEL CATALOGO */}
-            <Footer isDark={isDark} />
+            <Footer isDark={isDark} onOpenLegal={handleOpenLegal} />
           </div>
         </main>
       </div>
@@ -616,6 +629,7 @@ export default function CatalogoPublico() {
         tourStep={tourStep}
         isAutoDemo={isAutoDemo}
         autoDemoStep={autoDemoStep}
+        onOpenLegal={handleOpenLegal}
       />
 
       {/* MODAL SELECCIÓN DE VARIANTES */}
@@ -732,6 +746,7 @@ export default function CatalogoPublico() {
         setResetEmailSuccess={setResetEmailSuccess}
         isAutoDemo={isAutoDemo}
         autoDemoStep={autoDemoStep}
+        onOpenLegal={handleOpenLegal}
       />
 
       {/* MODAL MI CUENTA (PORTAL COMPLETO) */}
@@ -825,6 +840,14 @@ export default function CatalogoPublico() {
       {/* ── BOTÓN FLOTANTE OFICIAL DE WHATSAPP CON MENSAJE ── */}
       <WhatsAppButton
         phoneNumber={WHATSAPP_NUMBER}
+        isDark={isDark}
+      />
+
+      {/* ── MODAL LEGAL (TÉRMINOS Y CONDICIONES, PRIVACIDAD, CONTACTO) ── */}
+      <LegalModal
+        isOpen={showLegalModal}
+        onClose={() => setShowLegalModal(false)}
+        initialTab={legalActiveTab}
         isDark={isDark}
       />
 

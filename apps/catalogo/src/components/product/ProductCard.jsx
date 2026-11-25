@@ -96,7 +96,7 @@ export default function ProductCard({
           ) : esStockCritico ? (
             <span className="px-2.5 py-1 rounded-full text-[9px] md:text-[10px] font-black uppercase tracking-wider bg-amber-500 text-black backdrop-blur-md shadow-md flex items-center gap-1 animate-pulse">
               <span className="material-symbols-outlined text-[12px]">bolt</span>
-              ¡Últimas {stockTotal}!
+              ¡Últimas Unidades!
             </span>
           ) : numVariantesVisibles > 1 ? (
             <span className="px-2.5 py-1 rounded-full text-[9px] md:text-[10px] font-bold tracking-wide bg-black/50 text-white backdrop-blur-md border border-white/20 shadow-sm flex items-center gap-1">

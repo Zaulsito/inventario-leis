@@ -158,6 +158,90 @@ export default function Usuarios() {
     }
   };
 
+  // Vaciar Bolsa de Compras del usuario en Firestore
+  const handleVaciarCarrito = async (user) => {
+    if (!user) return;
+    const itemsCount = user.carrito?.length || 0;
+    if (itemsCount === 0) {
+      mostrarAlerta(`La bolsa de ${user.nombre || user.email} ya está vacía`, 'info');
+      return;
+    }
+    const nombre = user.nombre ? `${user.nombre} (${user.email})` : user.email;
+    if (!window.confirm(`¿Estás seguro de VACIAR LA BOLSA (${itemsCount} productos) de "${nombre}"?\nEsta acción se reflejará de inmediato en su sesión.`)) {
+      return;
+    }
+
+    try {
+      await updateDoc(doc(db, 'usuarios', user.id), {
+        carrito: [],
+        fechaActualizacionAdmin: new Date().toISOString(),
+        actualizadoPorAdmin: currentUser?.email || 'admin'
+      });
+      mostrarAlerta(`Bolsa de ${user.nombre || user.email} vaciada correctamente`);
+      if (usuarioEditar && usuarioEditar.id === user.id) {
+        setUsuarioEditar(prev => ({ ...prev, carrito: [] }));
+      }
+      if (usuarioVer && usuarioVer.id === user.id) {
+        setUsuarioVer(prev => ({ ...prev, carrito: [] }));
+      }
+    } catch (err) {
+      console.error('Error al vaciar bolsa:', err);
+      mostrarAlerta('Error al vaciar la bolsa: ' + err.message, 'error');
+    }
+  };
+
+  // Vaciar Favoritos del usuario en Firestore
+  const handleVaciarFavoritos = async (user) => {
+    if (!user) return;
+    const favsCount = user.favoritos?.length || 0;
+    if (favsCount === 0) {
+      mostrarAlerta(`La lista de favoritos de ${user.nombre || user.email} ya está vacía`, 'info');
+      return;
+    }
+    const nombre = user.nombre ? `${user.nombre} (${user.email})` : user.email;
+    if (!window.confirm(`¿Estás seguro de VACIAR LOS FAVORITOS (${favsCount} favoritos) de "${nombre}"?\nEsta acción se reflejará de inmediato en su sesión.`)) {
+      return;
+    }
+
+    try {
+      await updateDoc(doc(db, 'usuarios', user.id), {
+        favoritos: [],
+        fechaActualizacionAdmin: new Date().toISOString(),
+        actualizadoPorAdmin: currentUser?.email || 'admin'
+      });
+      mostrarAlerta(`Favoritos de ${user.nombre || user.email} vaciados correctamente`);
+      if (usuarioEditar && usuarioEditar.id === user.id) {
+        setUsuarioEditar(prev => ({ ...prev, favoritos: [] }));
+      }
+      if (usuarioVer && usuarioVer.id === user.id) {
+        setUsuarioVer(prev => ({ ...prev, favoritos: [] }));
+      }
+    } catch (err) {
+      console.error('Error al vaciar favoritos:', err);
+      mostrarAlerta('Error al vaciar favoritos: ' + err.message, 'error');
+    }
+  };
+
+  // Eliminar Cuenta de Usuario permanentemente de Firestore
+  const handleEliminarUsuario = async (user) => {
+    if (!user) return;
+    const nombre = user.nombre ? `${user.nombre} (${user.email})` : user.email;
+    const confirmacion = window.confirm(
+      `⚠️ ¿ESTÁS COMPLETAMENTE SEGURO de eliminar la cuenta de "${nombre}"?\n\nEsta acción eliminará de forma irreversible el perfil de cliente, su historial, direcciones y datos en Firestore.`
+    );
+    if (!confirmacion) return;
+
+    try {
+      await deleteDoc(doc(db, 'usuarios', user.id));
+      mostrarAlerta(`Cuenta de ${user.nombre || user.email} eliminada permanentemente.`);
+      if (usuarioEditar && usuarioEditar.id === user.id) setUsuarioEditar(null);
+      if (usuarioVer && usuarioVer.id === user.id) setUsuarioVer(null);
+    } catch (err) {
+      console.error('Error al eliminar usuario:', err);
+      mostrarAlerta('Error al eliminar usuario: ' + err.message, 'error');
+    }
+  };
+
   // Filtrado y búsqueda
   const usuariosFiltrados = useMemo(() => {
     return usuarios.filter((user) => {
@@ -224,11 +308,13 @@ export default function Usuarios() {
         <div className={`p-4 rounded-2xl text-xs font-bold flex items-center justify-between animate-in slide-in-from-top-2 duration-200 ${
           alerta.tipo === 'success' 
             ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30'
+            : alerta.tipo === 'info'
+            ? 'bg-blue-500/15 text-blue-600 dark:text-blue-300 border border-blue-500/30'
             : 'bg-red-500/15 text-red-600 dark:text-red-300 border border-red-500/30'
         }`}>
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-lg">
-              {alerta.tipo === 'success' ? 'check_circle' : 'error'}
+              {alerta.tipo === 'success' ? 'check_circle' : alerta.tipo === 'info' ? 'info' : 'error'}
             </span>
             <span>{alerta.mensaje}</span>
           </div>
@@ -380,15 +466,25 @@ export default function Usuarios() {
                       </div>
                     </div>
 
-                    {user.emailVerified ? (
-                      <span className="material-symbols-outlined text-emerald-500 text-base" title="Email Verificado">
-                        verified
-                      </span>
-                    ) : (
-                      <span className="material-symbols-outlined text-amber-500/70 text-base" title="Email No Verificado">
-                        pending
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1 shrink-0">
+                      {user.emailVerified ? (
+                        <span className="material-symbols-outlined text-emerald-500 text-base" title="Email Verificado">
+                          verified
+                        </span>
+                      ) : (
+                        <span className="material-symbols-outlined text-amber-500/70 text-base" title="Email No Verificado">
+                          pending
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleEliminarUsuario(user)}
+                        className="w-7 h-7 rounded-lg flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                        title="Eliminar usuario permanentemente"
+                      >
+                        <span className="material-symbols-outlined text-base">delete</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Datos Clave */}
@@ -462,17 +558,43 @@ export default function Usuarios() {
                     )}
                   </div>
 
-                  {/* Resumen de Actividad */}
+                  {/* Resumen de Actividad con vaciado rápido */}
                   <div className="flex items-center gap-2 mt-3 text-[10px] font-bold">
-                    <span className="px-2 py-1 rounded-lg bg-rose-500/10 text-rose-400 flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[12px]">favorite</span>
-                      {user.favoritos?.length || 0} favs
-                    </span>
-                    <span className="px-2 py-1 rounded-lg bg-primary/10 text-primary dark:text-[#e2bd6c] flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[12px]">shopping_bag</span>
-                      {user.carrito?.length || 0} en bolsa
-                    </span>
-                    <span className="px-2 py-1 rounded-lg bg-white/5 text-gray-400 flex items-center gap-1">
+                    <div className="flex items-center bg-rose-500/10 rounded-lg overflow-hidden border border-rose-500/20">
+                      <span className="px-2 py-1 text-rose-400 flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[12px]">favorite</span>
+                        {user.favoritos?.length || 0} favs
+                      </span>
+                      {user.favoritos && user.favoritos.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleVaciarFavoritos(user)}
+                          className="px-1.5 py-1 text-rose-400 hover:bg-rose-500/25 hover:text-rose-200 transition-colors border-l border-rose-500/20 cursor-pointer"
+                          title="Vaciar favoritos de este cliente"
+                        >
+                          <span className="material-symbols-outlined text-[11px]">close</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center bg-primary/10 dark:bg-[#e2bd6c]/10 rounded-lg overflow-hidden border border-primary/20 dark:border-[#e2bd6c]/20">
+                      <span className="px-2 py-1 text-primary dark:text-[#e2bd6c] flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[12px]">shopping_bag</span>
+                        {user.carrito?.length || 0} en bolsa
+                      </span>
+                      {user.carrito && user.carrito.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleVaciarCarrito(user)}
+                          className="px-1.5 py-1 text-primary dark:text-[#e2bd6c] hover:bg-primary/20 hover:text-white transition-colors border-l border-primary/20 dark:border-[#e2bd6c]/20 cursor-pointer"
+                          title="Vaciar bolsa de compras de este cliente"
+                        >
+                          <span className="material-symbols-outlined text-[11px]">close</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <span className="px-2 py-1 rounded-lg bg-white/5 text-gray-400 flex items-center gap-1 border border-white/5">
                       <span className="material-symbols-outlined text-[12px]">home_pin</span>
                       {user.direcciones?.length || 0} dirs
                     </span>
@@ -648,6 +770,56 @@ export default function Usuarios() {
                 </span>
               </label>
 
+              {/* Zona de Gestión Avanzada / Acciones Críticas */}
+              <div className="p-4 rounded-2xl bg-red-500/5 dark:bg-red-950/20 border border-red-500/20 space-y-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold uppercase tracking-wider text-red-500 dark:text-red-400 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-base">warning</span>
+                    Acciones de Gestión Inmediata
+                  </span>
+                  <span className="text-[10px] text-gray-400">Impacto en tiempo real</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => handleVaciarCarrito(usuarioEditar)}
+                    disabled={!usuarioEditar.carrito || usuarioEditar.carrito.length === 0}
+                    className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 transition-all border ${
+                      usuarioEditar.carrito && usuarioEditar.carrito.length > 0
+                        ? 'bg-amber-500/10 text-amber-500 border-amber-500/30 hover:bg-amber-500/20 cursor-pointer'
+                        : 'bg-white/5 text-gray-500 border-white/5 cursor-not-allowed opacity-50'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-sm">remove_shopping_cart</span>
+                    <span>Vaciar Bolsa ({usuarioEditar.carrito?.length || 0})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleVaciarFavoritos(usuarioEditar)}
+                    disabled={!usuarioEditar.favoritos || usuarioEditar.favoritos.length === 0}
+                    className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 transition-all border ${
+                      usuarioEditar.favoritos && usuarioEditar.favoritos.length > 0
+                        ? 'bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500/20 cursor-pointer'
+                        : 'bg-white/5 text-gray-500 border-white/5 cursor-not-allowed opacity-50'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-sm">heart_broken</span>
+                    <span>Vaciar Favoritos ({usuarioEditar.favoritos?.length || 0})</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleEliminarUsuario(usuarioEditar)}
+                  className="w-full py-2 px-3 rounded-xl font-bold text-xs bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/30 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-sm">delete_forever</span>
+                  <span>Eliminar Cuenta Definitivamente</span>
+                </button>
+              </div>
+
               {/* Botones del Modal */}
               <div className="flex gap-3 pt-3 border-t border-outline-variant/10 dark:border-white/10">
                 <button
@@ -714,10 +886,22 @@ export default function Usuarios() {
 
               {/* Favoritos guardados */}
               <div>
-                <h4 className="font-bold text-sm mb-2 flex items-center gap-1.5 text-rose-500">
-                  <span className="material-symbols-outlined text-base">favorite</span>
-                  Favoritos ({usuarioVer.favoritos?.length || 0})
-                </h4>
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-bold text-sm flex items-center gap-1.5 text-rose-500">
+                    <span className="material-symbols-outlined text-base">favorite</span>
+                    Favoritos ({usuarioVer.favoritos?.length || 0})
+                  </h4>
+                  {usuarioVer.favoritos && usuarioVer.favoritos.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleVaciarFavoritos(usuarioVer)}
+                      className="text-[11px] font-bold text-rose-400 hover:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1 rounded-lg border border-rose-500/20 flex items-center gap-1 transition-all cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[13px]">heart_broken</span>
+                      <span>Vaciar Favoritos</span>
+                    </button>
+                  )}
+                </div>
                 {usuarioVer.favoritos && usuarioVer.favoritos.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {usuarioVer.favoritos.map((favId) => (
@@ -733,10 +917,22 @@ export default function Usuarios() {
 
               {/* Carrito actual */}
               <div>
-                <h4 className="font-bold text-sm mb-2 flex items-center gap-1.5 text-primary dark:text-[#e2bd6c]">
-                  <span className="material-symbols-outlined text-base">shopping_cart</span>
-                  Bolsa de Compras ({usuarioVer.carrito?.length || 0})
-                </h4>
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-bold text-sm flex items-center gap-1.5 text-primary dark:text-[#e2bd6c]">
+                    <span className="material-symbols-outlined text-base">shopping_cart</span>
+                    Bolsa de Compras ({usuarioVer.carrito?.length || 0})
+                  </h4>
+                  {usuarioVer.carrito && usuarioVer.carrito.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleVaciarCarrito(usuarioVer)}
+                      className="text-[11px] font-bold text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1 rounded-lg border border-amber-500/20 flex items-center gap-1 transition-all cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[13px]">remove_shopping_cart</span>
+                      <span>Vaciar Bolsa</span>
+                    </button>
+                  )}
+                </div>
                 {usuarioVer.carrito && usuarioVer.carrito.length > 0 ? (
                   <div className="space-y-1.5 max-h-36 overflow-y-auto">
                     {usuarioVer.carrito.map((item, idx) => (
@@ -772,7 +968,15 @@ export default function Usuarios() {
               </div>
             </div>
 
-            <div className="mt-5 pt-3 border-t border-outline-variant/10 dark:border-white/10 flex justify-end">
+            <div className="mt-5 pt-3 border-t border-outline-variant/10 dark:border-white/10 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => handleEliminarUsuario(usuarioVer)}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold text-red-400 hover:bg-red-500/10 border border-red-500/20 flex items-center gap-1.5 transition-all cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-sm">delete_forever</span>
+                <span>Eliminar Cuenta</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setUsuarioVer(null)}

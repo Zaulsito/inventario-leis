@@ -543,6 +543,22 @@ body {
   animation: smooth-float 4s ease-in-out infinite;
 }
 
+/* Resplandor sutil y tenue para botones de acción principal */
+@keyframes subtle-btn-glow {
+  0%, 100% {
+    box-shadow: 0 4px 14px rgba(226, 189, 108, 0.22);
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 4px 22px rgba(226, 189, 108, 0.45);
+    filter: brightness(1.05);
+  }
+}
+
+.animate-subtle-glow {
+  animation: subtle-btn-glow 2.8s ease-in-out infinite;
+}
+
 
 
 

@@ -36,7 +36,8 @@ export default function AuthModal({
   resetEmailSuccess,
   setResetEmailSuccess,
   isAutoDemo,
-  autoDemoStep
+  autoDemoStep,
+  onOpenLegal
 }) {
   // Estados para validación en tiempo real (Pilar 1 - Debounce 3s)
   const [emailStatus, setEmailStatus] = useState(null); // { exists: boolean, message: string } | null
@@ -45,6 +46,7 @@ export default function AuthModal({
   const [phoneStatus, setPhoneStatus] = useState(null); // { exists: boolean, message: string } | null
   const [isCheckingPhone, setIsCheckingPhone] = useState(false);
   const [codigoPaisReg, setCodigoPaisReg] = useState('+56');
+  const [aceptaPrivacidad, setAceptaPrivacidad] = useState(true);
 
   // Limpiar estados cuando cambia de pestaña o se abre/cierra el modal
   useEffect(() => {
@@ -226,7 +228,18 @@ export default function AuthModal({
             </div>
 
             {/* Formulario de Login/Registro */}
-            <form onSubmit={handleAuthSubmit} className="p-6 space-y-4" autoComplete="off">
+            <form 
+              onSubmit={(e) => {
+                if (authTab === 'register' && !aceptaPrivacidad) {
+                  e.preventDefault();
+                  setAuthError('Debes aceptar las Políticas de Privacidad y Términos para crear tu cuenta.');
+                  return;
+                }
+                handleAuthSubmit(e);
+              }} 
+              className="p-6 space-y-4" 
+              autoComplete="off"
+            >
               {/* Dummy fields to divert Chrome autofill away from real inputs */}
               <input type="text" name="chrome-username-dummy" style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0 }} autoComplete="username" />
               <input type="password" name="chrome-password-dummy" style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0 }} autoComplete="new-password" />
@@ -430,12 +443,58 @@ export default function AuthModal({
                 </div>
               )}
 
+              {/* Casilla obligatoria de Políticas de Privacidad y Términos en Registro */}
+              {authTab === 'register' && (
+                <div className="pt-1 px-1">
+                  <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={aceptaPrivacidad}
+                      onChange={(e) => setAceptaPrivacidad(e.target.checked)}
+                      className="mt-0.5 rounded border-gray-300 dark:border-white/10 text-primary dark:text-[#e2bd6c] focus:ring-primary w-4 h-4 cursor-pointer"
+                    />
+                    <span className="text-[11px] text-gray-400 font-medium leading-tight">
+                      Acepto las{' '}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (onOpenLegal) onOpenLegal('privacidad');
+                        }}
+                        className={`underline font-bold hover:opacity-80 cursor-pointer ${
+                          isDark ? 'text-[#e2bd6c]' : 'text-primary'
+                        }`}
+                      >
+                        Políticas de Privacidad
+                      </button>
+                      {' '}y los{' '}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (onOpenLegal) onOpenLegal('terminos');
+                        }}
+                        className={`underline font-bold hover:opacity-80 cursor-pointer ${
+                          isDark ? 'text-[#e2bd6c]' : 'text-primary'
+                        }`}
+                      >
+                        Términos de Compra
+                      </button>
+                      {' '}de Leis.
+                    </span>
+                  </label>
+                </div>
+              )}
+
               <div className="pt-2">
                 <button 
                   type="submit"
                   disabled={
                     isAuthLoading || 
                     (authTab === 'register' && (
+                      !aceptaPrivacidad ||
                       isCheckingEmail || 
                       isCheckingPhone || 
                       emailStatus?.exists || 

@@ -19,7 +19,8 @@ import {
   collection,
   query,
   where,
-  getDocs
+  getDocs,
+  onSnapshot
 } from 'firebase/firestore'
 import { auth, db } from '../config/firebase'
 import { mergeCarts } from '../utils/cart'
@@ -29,7 +30,8 @@ export function useAuth({
   setClienteWhatsapp,
   setCarrito,
   loadingCartFromDb,
-  lastLoadedUid
+  lastLoadedUid,
+  lastSyncedCartRef
 } = {}) {
   // Auth State
   const [currentUser, setCurrentUser] = useState(null)
@@ -64,6 +66,7 @@ export function useAuth({
   const [forgotEmail, setForgotEmail] = useState('')
 
   const isRegistering = useRef(false)
+  const unsubUserDocRef = useRef(null)
 
   // Mantener referencias estables de los callbacks para evitar re-suscripciones innecesarias
   const callbacksRef = useRef({ setClienteNombre, setClienteWhatsapp, setCarrito })
@@ -74,6 +77,12 @@ export function useAuth({
   // Listener del estado de autenticación de Firebase (se suscribe una sola vez en el montaje)
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
+      // Cancelar suscripción anterior a Firestore si existía
+      if (unsubUserDocRef.current) {
+        unsubUserDocRef.current()
+        unsubUserDocRef.current = null
+      }
+
       if (user && !user.emailVerified) {
         if (!isRegistering.current) {
           await signOut(auth)
@@ -93,49 +102,92 @@ export function useAuth({
           lastLoadedUid.current = user.uid
         }
         
-        try {
-          const userDoc = await getDoc(doc(db, 'usuarios', user.uid))
-          let dbCart = []
-          if (userDoc.exists()) {
-            const data = userDoc.data()
-            setUserData(data)
-            
-            // Si el correo está verificado en Auth pero no en Firestore, lo actualizamos
-            if (data.emailVerified !== true) {
-              await setDoc(doc(db, 'usuarios', user.uid), { emailVerified: true }, { merge: true })
-              data.emailVerified = true
-              setUserData({ ...data })
-            }
-            
-            // Pre-llenar checkout
-            callbacksRef.current.setClienteNombre?.(user.displayName || '')
-            callbacksRef.current.setClienteWhatsapp?.(data.whatsapp || '')
-            dbCart = data.carrito || []
-          } else {
-            callbacksRef.current.setClienteNombre?.(user.displayName || '')
+        let isInitialLoad = true
+
+        // Escuchar cambios del documento de usuario en tiempo real (Bolsa, Favoritos, etc.)
+        unsubUserDocRef.current = onSnapshot(doc(db, 'usuarios', user.uid), async (docSnap) => {
+          if (!docSnap.exists()) {
+            // Documento de usuario eliminado por SuperAdmin/Dev
+            setUserData(null)
+            callbacksRef.current.setClienteNombre?.('')
+            callbacksRef.current.setClienteWhatsapp?.('')
+            callbacksRef.current.setCarrito?.([])
+            localStorage.removeItem('carritoLeis')
+            if (lastSyncedCartRef) lastSyncedCartRef.current = '[]'
+            if (loadingCartFromDb) loadingCartFromDb.current = false
+            return
           }
-          
-          if (callbacksRef.current.setCarrito) {
-            callbacksRef.current.setCarrito(prev => {
-              const merged = mergeCarts(prev, dbCart)
-              localStorage.setItem('carritoLeis', JSON.stringify(merged))
+
+          const data = docSnap.data()
+          setUserData(data)
+
+          // Si el correo está verificado en Auth pero no en Firestore, lo actualizamos
+          if (data.emailVerified !== true && user.emailVerified) {
+            setDoc(doc(db, 'usuarios', user.uid), { emailVerified: true }, { merge: true }).catch(console.error)
+          }
+
+          // Pre-llenar checkout
+          callbacksRef.current.setClienteNombre?.(user.displayName || data.nombre || '')
+          callbacksRef.current.setClienteWhatsapp?.(data.whatsapp || '')
+
+          const dbCart = Array.isArray(data.carrito) ? data.carrito : []
+          const dbCartJson = JSON.stringify(dbCart)
+
+          if (isInitialLoad) {
+            isInitialLoad = false
+            if (callbacksRef.current.setCarrito) {
+              callbacksRef.current.setCarrito(prev => {
+                const merged = mergeCarts(prev, dbCart)
+                const mergedJson = JSON.stringify(merged)
+                localStorage.setItem('carritoLeis', mergedJson)
+                if (lastSyncedCartRef) lastSyncedCartRef.current = mergedJson
+                if (loadingCartFromDb) loadingCartFromDb.current = false
+                
+                // Si el merge tiene ítems que no estaban en Firestore, persistirlos de inmediato
+                if (mergedJson !== dbCartJson) {
+                  const userRef = doc(db, 'usuarios', user.uid)
+                  setDoc(userRef, { carrito: merged }, { merge: true }).catch(console.error)
+                }
+                return merged
+              })
+            } else {
               if (loadingCartFromDb) loadingCartFromDb.current = false
-              return merged
-            })
+            }
+          } else {
+            // Actualización remota en tiempo real (ej. Admin vació la bolsa)
+            // Solo sincronizamos si NO es una escritura pendiente local y difiere de nuestra última huella
+            if (!docSnap.metadata.hasPendingWrites) {
+              if (lastSyncedCartRef && lastSyncedCartRef.current !== dbCartJson) {
+                lastSyncedCartRef.current = dbCartJson
+                if (callbacksRef.current.setCarrito) {
+                  callbacksRef.current.setCarrito(dbCart)
+                  localStorage.setItem('carritoLeis', dbCartJson)
+                }
+              }
+            }
+            if (loadingCartFromDb) loadingCartFromDb.current = false
           }
-        } catch (e) {
-          console.error("Error cargando perfil", e)
+        }, (err) => {
+          console.error("Error en listener en tiempo real de usuario:", err)
           if (loadingCartFromDb) loadingCartFromDb.current = false
-        }
+        })
       } else {
         setUserData(null)
         callbacksRef.current.setClienteNombre?.('')
         callbacksRef.current.setClienteWhatsapp?.('')
         if (lastLoadedUid) lastLoadedUid.current = null
         if (loadingCartFromDb) loadingCartFromDb.current = false
+        if (lastSyncedCartRef) lastSyncedCartRef.current = null
       }
     })
-    return unsub
+
+    return () => {
+      unsub()
+      if (unsubUserDocRef.current) {
+        unsubUserDocRef.current()
+        unsubUserDocRef.current = null
+      }
+    }
   }, []) // Solo se suscribe una vez
 
   const handleAuthSubmit = async (e) => {

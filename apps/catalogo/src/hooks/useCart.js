@@ -7,6 +7,7 @@ const DEFAULT_WHATSAPP_NUMBER = "56973000390"
 export function useCart({
   currentUser,
   loadingCartFromDb,
+  lastSyncedCartRef,
   tourStep,
   setTourStep,
   selectedColorByProduct = {},
@@ -58,14 +59,20 @@ export function useCart({
 
   // Sincronización dual del carrito: localStorage + Firestore
   useEffect(() => {
-    localStorage.setItem('carritoLeis', JSON.stringify(carrito))
+    const cartJson = JSON.stringify(carrito)
+    localStorage.setItem('carritoLeis', cartJson)
     
-    if (currentUser && loadingCartFromDb && !loadingCartFromDb.current) {
+    // Si el usuario está autenticado y el carrito difiere de la última huella sincronizada
+    if (currentUser && lastSyncedCartRef && lastSyncedCartRef.current !== cartJson) {
+      if (loadingCartFromDb && loadingCartFromDb.current) {
+        return
+      }
+      lastSyncedCartRef.current = cartJson
       const userRef = doc(db, 'usuarios', currentUser.uid)
       setDoc(userRef, { carrito }, { merge: true })
         .catch(err => console.error("Error al sincronizar carrito:", err))
     }
-  }, [carrito, currentUser, loadingCartFromDb])
+  }, [carrito, currentUser, lastSyncedCartRef, loadingCartFromDb])
 
   // Totales calculados
   const totalCarrito = useMemo(() => {
