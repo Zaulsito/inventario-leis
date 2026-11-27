@@ -13,6 +13,8 @@ import { AutoDemoScreens } from './components/demo'
 import SplashScreen from './components/common/SplashScreen'
 import WhatsAppButton from './components/common/WhatsAppButton'
 import LegalModal from './components/common/LegalModal'
+import ReleaseAuditModal from './components/common/ReleaseAuditModal'
+import PWAInstallPrompt from './components/common/PWAInstallPrompt'
 import {
   useAutoDemo,
   useAuth,
@@ -32,7 +34,21 @@ export default function CatalogoPublico() {
 
   const [isDark, setIsDark] = useState(() => {
     const saved = localStorage.getItem('theme')
-    return saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    if (saved === 'light') {
+      document.documentElement.classList.remove('dark')
+      return false
+    }
+    if (saved === 'dark') {
+      document.documentElement.classList.add('dark')
+      return true
+    }
+    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    if (systemDark) {
+      document.documentElement.classList.add('dark')
+    } else {
+      document.documentElement.classList.remove('dark')
+    }
+    return systemDark
   })
 
   useEffect(() => {
@@ -45,6 +61,7 @@ export default function CatalogoPublico() {
       localStorage.setItem('theme', 'dark')
     } else {
       document.documentElement.classList.remove('dark')
+      localStorage.setItem('theme', 'light')
     }
   }, [isDark])
   
@@ -289,6 +306,9 @@ export default function CatalogoPublico() {
     setShowLegalModal(true)
   }
 
+  // Modal Auditoría de Release (Antes vs Después para Dev Admin)
+  const [showReleaseAuditModal, setShowReleaseAuditModal] = useState(false)
+
   // Manejador de Favoritos (Wishlist con Corazón ❤️)
   const handleToggleFavorito = async (productoId) => {
     if (!currentUser) {
@@ -493,6 +513,7 @@ export default function CatalogoPublico() {
               mainScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
             }
           }}
+          onOpenReleaseAudit={() => setShowReleaseAuditModal(true)}
         />
 
         {/* MAIN SCROLLABLE AREA */}
@@ -850,6 +871,17 @@ export default function CatalogoPublico() {
         initialTab={legalActiveTab}
         isDark={isDark}
       />
+
+      {/* ── MODAL AUDITORÍA DE RELEASE (ANTES VS DESPUÉS DEV ADMIN) ── */}
+      <ReleaseAuditModal
+        isOpen={showReleaseAuditModal}
+        onClose={() => setShowReleaseAuditModal(false)}
+        isDark={isDark}
+        currentUser={currentUser}
+      />
+
+      {/* ── MINI ALERTA BOUTIQUE PARA INSTALAR APP (PWA) ── */}
+      <PWAInstallPrompt isDark={isDark} />
 
     </div>
   )

@@ -21,9 +21,11 @@ export default function Header({
   tourStep,
   isAutoDemo,
   autoDemoStep,
-  onScrollToTop
+  onScrollToTop,
+  onOpenReleaseAudit
 }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false)
+  const isDev = currentUser?.email?.toLowerCase() === 'yamir.sandoval.zaul@gmail.com'
 
   const handleScrollToTop = () => {
     if (onScrollToTop) {
@@ -130,6 +132,23 @@ export default function Header({
         </button>
         */}
 
+        {/* Acceso Rápido Dev: Antes vs Después */}
+        {isDev && (
+          <button
+            type="button"
+            onClick={onOpenReleaseAudit}
+            className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider border cursor-pointer transition-all shadow-xs ${
+              isDark 
+                ? 'bg-[#e2bd6c]/10 text-[#e2bd6c] border-[#e2bd6c]/30 hover:bg-[#e2bd6c]/20' 
+                : 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/15'
+            }`}
+            title="Auditoría de Release: Ver Antes vs Después"
+          >
+            <span className="material-symbols-outlined text-[15px]">history_toggle_off</span>
+            <span>Antes vs Después</span>
+          </button>
+        )}
+
         {/* Perfil de Usuario / Login */}
         {currentUser ? (
           <div className="relative">
@@ -151,9 +170,16 @@ export default function Header({
 
               {/* Saludo y Mi Cuenta (visible desde pantallas sm en adelante) */}
               <div className="text-left hidden sm:flex flex-col justify-center pr-1 leading-tight select-none">
-                <span className={`text-[11px] font-black truncate max-w-[125px] ${isDark ? 'text-white' : 'text-on-surface'}`}>
-                  ¡Hola, {userData?.apodo || currentUser.displayName?.split(' ')[0] || 'Cliente'}!
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className={`text-[11px] font-black truncate max-w-[110px] ${isDark ? 'text-white' : 'text-on-surface'}`}>
+                    ¡Hola, {userData?.apodo || currentUser.displayName?.split(' ')[0] || 'Cliente'}!
+                  </span>
+                  {isDev && (
+                    <span className="px-1.5 py-0.2 rounded text-[8px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 border border-emerald-500/30">
+                      DEV
+                    </span>
+                  )}
+                </div>
                 <span className={`text-[10px] font-bold flex items-center gap-0.5 ${isDark ? 'text-[#e2bd6c]' : 'text-primary'}`}>
                   <span>Mi cuenta</span>
                   <span className={`material-symbols-outlined text-[14px] transition-transform duration-200 ${showProfileMenu ? 'rotate-180' : ''}`}>
@@ -178,9 +204,16 @@ export default function Header({
                       {(userData?.apodo || currentUser.displayName || 'U').charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className={`text-xs font-black truncate ${isDark ? 'text-white' : 'text-on-surface'}`}>
-                        ¡Hola, {userData?.apodo || currentUser.displayName || 'Cliente'}!
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <p className={`text-xs font-black truncate ${isDark ? 'text-white' : 'text-on-surface'}`}>
+                          ¡Hola, {userData?.apodo || currentUser.displayName || 'Cliente'}!
+                        </p>
+                        {isDev && (
+                          <span className="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
+                            SUPERADMIN
+                          </span>
+                        )}
+                      </div>
                       <p className={`text-[10px] truncate ${isDark ? 'text-gray-400' : 'text-outline'}`}>
                         {currentUser.email}
                       </p>
@@ -294,6 +327,47 @@ export default function Header({
                         chevron_right
                       </span>
                     </a>
+
+                    {/* Herramientas para Dev / SuperAdmin */}
+                    {isDev && (
+                      <div className={`p-2 border-t border-b ${isDark ? 'border-emerald-500/20 bg-emerald-950/20' : 'border-emerald-500/20 bg-emerald-50/50'} space-y-1`}>
+                        <div className="px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-emerald-500 flex items-center gap-1">
+                          <span className="material-symbols-outlined text-[12px]">code</span>
+                          <span>Herramientas Dev</span>
+                        </div>
+                        <a
+                          href="http://localhost:5173"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setShowProfileMenu(false)}
+                          className={`w-full px-3 py-2 rounded-xl flex items-center justify-between text-xs font-bold transition-colors cursor-pointer ${
+                            isDark ? 'hover:bg-white/10 text-emerald-400' : 'hover:bg-emerald-100/50 text-emerald-800'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
+                            <span>Panel Admin (:5173)</span>
+                          </span>
+                          <span className="material-symbols-outlined text-[14px]">open_in_new</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowProfileMenu(false);
+                            if (onOpenReleaseAudit) onOpenReleaseAudit();
+                          }}
+                          className={`w-full px-3 py-2 rounded-xl flex items-center justify-between text-xs font-bold transition-colors cursor-pointer ${
+                            isDark ? 'hover:bg-white/10 text-[#e2bd6c]' : 'hover:bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <span className="material-symbols-outlined text-[18px]">history_toggle_off</span>
+                            <span>Ver Antes y Después</span>
+                          </span>
+                          <span className="material-symbols-outlined text-[14px]">visibility</span>
+                        </button>
+                      </div>
+                    )}
 
                     {/* Salir de mi cuenta */}
                     <button 
