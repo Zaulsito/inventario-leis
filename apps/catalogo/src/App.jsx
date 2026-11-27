@@ -520,6 +520,9 @@ export default function CatalogoPublico() {
         <main ref={mainScrollRef} className="flex-1 overflow-y-auto p-4 md:p-8 custom-scrollbar relative z-10 pb-32 md:pb-8">
           <div className="max-w-7xl mx-auto">
             
+            {/* ── ALERTA BOUTIQUE PARA INSTALAR APP (ENTRE HEADER Y BANNER) ── */}
+            <PWAInstallPrompt isDark={isDark} />
+
             {/* ── HERO BANNER PRINCIPAL DE INICIO ── */}
             <HeroBanner
               isDark={isDark}
@@ -879,9 +882,6 @@ export default function CatalogoPublico() {
         isDark={isDark}
         currentUser={currentUser}
       />
-
-      {/* ── MINI ALERTA BOUTIQUE PARA INSTALAR APP (PWA) ── */}
-      <PWAInstallPrompt isDark={isDark} />
 
     </div>
   )
