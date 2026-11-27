@@ -294,7 +294,7 @@ export default function LegalModal({
                     <span>Ubicación y Retiros</span>
                   </div>
                   <p className="text-gray-400">
-                    Puntos de entrega coordinados en Curicó y Región del Maule previa confirmación con el asesor.
+                    Puntos de entrega coordinados en Villa Alemana, Quilpué y Viña del Mar previa confirmación con el asesor.
                   </p>
                 </div>
 
